@@ -246,7 +246,7 @@ declare fam record; n integer := 0;
 begin
   if not public.is_team_money_admin(p_team) then raise exception 'Only this team''s team admin (or a site admin) can do that.'; end if;
   create temp table if not exists _fee_before (id uuid primary key, amt numeric) on commit drop;
-  delete from _fee_before;
+  delete from _fee_before where true;   -- (live database requires a WHERE on every DELETE)
   insert into _fee_before select id, amount_due from public.athlete_fees where team_code = p_team and season_year = p_season;
   perform public.ensure_athlete_fees(p_team, p_season);
   for fam in select distinct lower(g.email) as email from public.registrations g where g.team_code = p_team and g.season_year = p_season and public.fee_reg_counts(g) loop
