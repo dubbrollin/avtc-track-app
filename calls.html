@@ -78,6 +78,7 @@ let sb=supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MEET_ID=new URLSearchParams(location.search).get('meet');
 const TZ='America/Los_Angeles';
+let events=[], reach={}, alerts=[], alertsReady=false;
 let user=null, meet=null, sched=[], schemes=[], marks=[], clock=null, tab=localStorage.getItem('cr_tab')||'live';
 let sound=localStorage.getItem('cr_sound')!=='0', voice=localStorage.getItem('cr_voice')==='1', filterClerk='', groupBy='time', alerted=new Set(JSON.parse(sessionStorage.getItem('cr_alerted')||'[]')), testClock=null;
 
@@ -107,7 +108,18 @@ async function loadAll(){
     db(sb.from('call_schemes').select('*').order('builtin',{ascending:false}).order('name')),
     db(sb.from('meet_call_marks').select('*').eq('meet_id',MEET_ID)),
     db(sb.from('meet_clock').select('*').eq('meet_id',MEET_ID).maybeSingle()) ]);
-  sched=s; schemes=sc; marks=mk; clock=ck; }
+  sched=s; schemes=sc; marks=mk; clock=ck;
+  // parent alerts need the 2026-12-02 migration; without it Call Room still works, just without them
+  try{ const [ev,rc,al]=await Promise.all([ db(sb.from('meet_events').select('id,code,name,division,gender,is_relay').eq('meet_id',MEET_ID)), db(sb.rpc('call_reach',{p_meet:MEET_ID})), db(sb.from('meet_call_alerts').select('*').eq('meet_id',MEET_ID)) ]);
+    events=ev; reach=Object.fromEntries(rc.map(x=>[x.schedule_id,x])); alerts=al; alertsReady=true; }catch(e){ alertsReady=false; events=[]; reach={}; alerts=[]; } }
+// match a schedule line like "Girls 100m Bantam" to a registered event of this meet (null when not sure)
+const nrm=s=>String(s||'').toLowerCase().replace(/meters?|metres?/g,'m').replace(/[^a-z0-9]/g,'');
+const nev=s=>nrm(s).replace(/relay|dash|run/g,'');
+function matchEvent(name){ const t=nrm(name), tv=nev(name), g=/girl|women|woman|female/i.test(name)?'Girl':/\bboys?\b|\bmen\b|\bmale\b/i.test(name)?'Boy':null;
+  const c=events.filter(e=>(!g||e.gender===g)&&e.division&&t.includes(nrm(e.division))).map(e=>({e,sc:(nev(e.name)&&tv.includes(nev(e.name))?nev(e.name).length+5:(nev(e.code).length>1&&tv.includes(nev(e.code))?nev(e.code).length:0))})).filter(x=>x.sc>0);
+  if(!c.length) return null; const top=Math.max(...c.map(x=>x.sc)), best=c.filter(x=>x.sc===top); return best.length===1?best[0].e.id:null; }
+const evLabel=e=>`${e.division} ${e.gender==='Girl'?'Girls':'Boys'} ${e.name}`;
+const alertOf=(rid,i)=>alerts.find(a=>a.schedule_id===rid&&a.call_idx===i);
 async function openMeet(){
   const rows=await db(sb.from('meets').select('id,name,meet_date').order('meet_date')); meet=rows.find(m=>m.id===MEET_ID);
   if(!meet){ $('pane').innerHTML='<div class="card">Meet not found.</div>'; return; }
@@ -158,7 +170,17 @@ function tick(){
 async function markCall(c,state){ try{
   if(state==='undo') await db(sb.from('meet_call_marks').delete().eq('schedule_id',c.r.id).eq('call_idx',c.i));
   else await db(sb.from('meet_call_marks').upsert({meet_id:MEET_ID,schedule_id:c.r.id,call_idx:c.i,state,by_email:user.email,at:new Date().toISOString()},{onConflict:'schedule_id,call_idx'}));
-  marks=await db(sb.from('meet_call_marks').select('*').eq('meet_id',MEET_ID)); if(tab==='live') render(); }catch(e){ flash(e.message,true); } }
+  marks=await db(sb.from('meet_call_marks').select('*').eq('meet_id',MEET_ID)); if(tab==='live') render();
+  if(state==='made'&&alertsReady) await sendAlerts(c);
+  }catch(e){ flash(e.message,true); } }
+async function sendAlerts(c){
+  const row=sched.find(r=>r.id===c.r.id), call=(schemeOf(row)?.calls||[])[c.i];
+  if(!row?.meet_event_id){ flash('Call marked. Not linked to a registered event, so no parent alerts were sent (Schedule tab, Registered event).',true); return; }
+  if(call&&call.notify===false) return;
+  const {data,error}=await sb.functions.invoke('call-notify',{body:{schedule_id:c.r.id,call_idx:c.i}});
+  if(error){ flash('Call marked, but parent alerts failed: '+(error.message||error),true); return; }
+  if(data?.sent){ const pl=n=>n===1?'':'s'; flash(`Parents alerted: ${data.parents} ${data.parents===1?'family':'families'}, ${data.devices} notification${pl(data.devices)} sent`+(data.parents_without_alerts?` (${data.parents_without_alerts} ${data.parents_without_alerts===1?'has':'have'} app alerts off)`:'')+'.'); try{ alerts=await db(sb.from('meet_call_alerts').select('*').eq('meet_id',MEET_ID)); if(tab==='live') render(); }catch(e){} }
+  else if(data?.error) flash('Call marked, but parent alerts failed: '+data.error,true); }
 
 // ---------- Live Calls ----------
 function render(){ ({live:renderLive,sched:renderSched,schemes:renderSchemes})[tab](); }
@@ -170,7 +192,7 @@ function renderLive(){
   const t=nowMs(), noTime=sched.filter(r=>!r.start_at||!schemeOf(r));
   const row=c=>{ const done=!!c.mark, due=!done&&c.at<=t, soon=!done&&!due&&c.at-t<5*60000;
     return `<div class="call ${done?'done':due?'due':soon?'soon':''}"><span class="tm">${fmtTime(c.at)}</span>
-      <div class="flex-1 min-w-[10rem]"><b>${esc(c.label)}</b> · ${c.r.ev_no?'Event '+esc(c.r.ev_no)+' · ':''}${esc(c.r.name)}${c.r.clerk?` <span class="text-xs text-gray-500">(${esc(c.r.clerk)})</span>`:''}<div class="text-xs text-gray-500">starts ${fmtTime(c.r.start_at)}${done?` · ${c.mark.state==='skipped'?'skipped':'made'} ${fmtTime(c.mark.at)}${c.mark.by_email?' by '+esc(c.mark.by_email):''}`:''}</div></div>
+      <div class="flex-1 min-w-[10rem]"><b>${esc(c.label)}</b> · ${c.r.ev_no?'Event '+esc(c.r.ev_no)+' · ':''}${esc(c.r.name)}${c.r.clerk?` <span class="text-xs text-gray-500">(${esc(c.r.clerk)})</span>`:''}<div class="text-xs text-gray-500">starts ${fmtTime(c.r.start_at)}${alertsReady?(()=>{ const al=alertOf(c.r.id,c.i), rc=reach[c.r.id]; return al?` · parents alerted: ${al.parents} (${al.devices} sent)`:(rc&&rc.parents?` · ${rc.parents} ${rc.parents===1?'family':'families'}, ${rc.parents_with_alerts} with app alerts on`:(c.r.meet_event_id?' · no one entered':' · not linked to an event')); })():''}${done?` · ${c.mark.state==='skipped'?'skipped':'made'} ${fmtTime(c.mark.at)}${c.mark.by_email?' by '+esc(c.mark.by_email):''}`:''}</div></div>
       ${done?`<button class="btn-sm border bg-white" data-undo="${c.r.id}|${c.i}">Undo</button>`:`<span data-cd="${c.at}" class="cd"></span><button class="btn-sm bg-green-600 text-white" data-made="${c.r.id}|${c.i}">Made</button><button class="btn-sm border bg-white" data-skip="${c.r.id}|${c.i}">Skip</button>`}</div>`; };
   let body='';
   if(groupBy==='event'){ const by={}; calls.forEach(c=>(by[c.r.id]=by[c.r.id]||[]).push(c)); body=Object.values(by).map(g=>`<div class="mb-3"><div class="font-bold text-sm mb-1">${g[0].r.ev_no?'Event '+esc(g[0].r.ev_no)+' · ':''}${esc(g[0].r.name)} <span class="text-gray-500 font-normal">${fmtTime(g[0].r.start_at)}</span></div>${g.map(row).join('')}</div>`).join(''); }
@@ -199,18 +221,20 @@ function renderSched(){
       <button class="btn-sm bg-blue-600 text-white" id="addEv">+ Add event</button>
       <button class="btn-sm border bg-white" id="shiftBtn">Shift times…</button>
       <button class="btn-sm border bg-white" id="impBtn">Paste order of events…</button>
+      ${alertsReady?'<button class="btn-sm border bg-white" id="linkBtn">Auto-link to registered events</button>':''}
       <button class="btn-sm border bg-white" id="resetBtn">Reset call marks</button>
       <span class="text-xs text-gray-500">Edits save automatically. Times are Pacific. Rows in amber have no start time or scheme, so they make no calls.</span></div>
     <div id="impBox" class="hidden mt-2"><textarea id="impTxt" class="in w-full" rows="7" placeholder="Paste the order of events from Meet Manager (or any list with a time on each line):&#10;9:00 AM  1  Girls 100m Bantam&#10;9:10 AM  2  Boys 100m Bantam"></textarea>
       <div class="flex gap-2 mt-1 flex-wrap items-center"><select id="impScheme" class="in">${schemes.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
       <label class="text-sm"><input type="checkbox" id="impReplace"> Replace all current events</label><button class="btn-sm bg-blue-600 text-white" id="impGo">Preview</button></div><div id="impPrev" class="mt-2"></div></div></div>
-    <div class="card overflow-x-auto"><table class="sc"><tr><th>Ev #</th><th>Event</th><th>Start</th><th>Call scheme</th><th>Clerk</th><th></th></tr>
+    <div class="card overflow-x-auto"><table class="sc"><tr><th>Ev #</th><th>Event</th><th>Start</th><th>Call scheme</th><th>Clerk</th>${alertsReady?'<th>Registered event (for parent alerts)</th><th>Reach</th>':''}<th></th></tr>
     ${rows.map(r=>`<tr class="${r.start_at&&r.scheme_id?'':'notime'}" data-id="${r.id}"><td><input class="in" style="width:3.5rem" data-f="ev_no" value="${esc(r.ev_no||'')}"></td>
       <td><input class="in" style="min-width:13rem" data-f="name" value="${esc(r.name)}"></td>
       <td><input class="in" type="time" data-f="time" value="${hhmm(r.start_at)}"></td>
       <td><select class="in" data-f="scheme_id"><option value="">— none —</option>${schemes.map(s=>`<option value="${s.id}" ${s.id===r.scheme_id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></td>
       <td><input class="in" style="width:8rem" data-f="clerk" value="${esc(r.clerk||'')}"></td>
-      <td><button class="btn-sm border bg-white" data-del="${r.id}">✕</button></td></tr>`).join('')||'<tr><td colspan="6" class="text-sm text-gray-500 p-3">No events yet.</td></tr>'}</table></div>`;
+      ${alertsReady?`<td><select class="in" style="max-width:15rem" data-f="meet_event_id"><option value="">— not linked —</option>${[...events].sort((a,b)=>evLabel(a).localeCompare(evLabel(b))).map(e=>`<option value="${e.id}" ${e.id===r.meet_event_id?'selected':''}>${esc(evLabel(e))}</option>`).join('')}</select></td><td class="text-xs">${reach[r.id]?`${reach[r.id].athletes} athletes<br>${reach[r.id].parents} families · ${reach[r.id].parents_with_alerts} alerts on`:''}</td>`:''}
+      <td><button class="btn-sm border bg-white" data-del="${r.id}">✕</button></td></tr>`).join('')||'<tr><td colspan="8" class="text-sm text-gray-500 p-3">No events yet.</td></tr>'}</table></div>`;
   $('pane').querySelectorAll('[data-f]').forEach(el=>el.onchange=async()=>{ const id=el.closest('tr').dataset.id, f=el.dataset.f;
     if(f==='time') await saveRow(id,{start_at:el.value?laToIso(meet.meet_date,el.value):null}); else await saveRow(id,{[f]:el.value||null}); el.closest('tr').classList.toggle('notime',!(sched.find(x=>x.id===id).start_at&&sched.find(x=>x.id===id).scheme_id)); });
   $('pane').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{ if(!confirm('Delete this event and its call marks?')) return; try{ await db(sb.from('meet_schedule').delete().eq('id',b.dataset.del)); await loadAll(); renderSched(); }catch(e){ flash(e.message,true); } });
@@ -222,6 +246,8 @@ function renderSched(){
       await loadAll(); renderSched(); flash(`${mv.length} event${mv.length===1?'':'s'} moved ${mins} min.`); }catch(e){ flash(e.message,true); } };
   $('resetBtn').onclick=async()=>{ if(!confirm('Clear every call mark on this meet so calls can run again?')) return; try{ await db(sb.from('meet_call_marks').delete().eq('meet_id',MEET_ID)); alerted=new Set(); sessionStorage.removeItem('cr_alerted'); await loadAll(); flash('Call marks cleared.'); }catch(e){ flash(e.message,true); } };
   $('impBtn').onclick=()=>$('impBox').classList.toggle('hidden');
+  $('linkBtn')&&($('linkBtn').onclick=async()=>{ let n=0; const miss=[]; try{ for(const r of sched.filter(r=>!r.meet_event_id)){ const id=matchEvent(r.name); if(id){ await db(sb.from('meet_schedule').update({meet_event_id:id,updated_at:new Date().toISOString(),updated_by:user.email}).eq('id',r.id)); n++; } else miss.push(r.name); }
+      await loadAll(); renderSched(); flash(`${n} event${n===1?'':'s'} linked.`+(miss.length?` ${miss.length} could not be matched for sure: pick them by hand (${miss.slice(0,3).join(', ')}${miss.length>3?'...':''}).`:''),!n&&miss.length>0); }catch(e){ flash(e.message,true); } });
   $('impGo').onclick=previewImport; }
 function parseTime(s){ const m=String(s).match(/(\d{1,2}):(\d{2})\s*([AaPp])?\.?[Mm]?/); if(!m) return null; let h=+m[1]; const mi=m[2], ap=(m[3]||'').toLowerCase();
   if(ap==='p'&&h<12) h+=12; else if(ap==='a'&&h===12) h=0; else if(!ap&&h>=1&&h<=6) h+=12; return String(h).padStart(2,'0')+':'+mi; }
@@ -236,23 +262,23 @@ function previewImport(){ impRows=parseProgram($('impTxt').value); const el=$('i
   if(!impRows.length){ el.innerHTML='<div class="text-sm text-red-700">No lines with a time were found. Each line needs a start time like 9:00 AM.</div>'; return; }
   el.innerHTML=`<div class="text-sm mb-1"><b>${impRows.length}</b> events found. Check them, then import.</div><div class="overflow-x-auto border rounded p-1 max-h-60 overflow-y-auto text-sm">${impRows.map(r=>`<div>${esc(fmtTime(laToIso(meet.meet_date,r.hm)))} · ${r.ev_no?'Ev '+esc(r.ev_no)+' · ':''}${esc(r.name)}</div>`).join('')}</div><button class="btn-sm bg-green-600 text-white mt-2" id="impDo">Import ${impRows.length} events</button>`;
   $('impDo').onclick=async()=>{ try{ if($('impReplace').checked){ if(!confirm('Replace ALL current events (and their call marks) on this meet?')) return; await db(sb.from('meet_schedule').delete().eq('meet_id',MEET_ID)); }
-    const rows=impRows.map((r,i)=>({meet_id:MEET_ID,ev_no:r.ev_no||null,name:r.name,start_at:laToIso(meet.meet_date,r.hm),scheme_id:$('impScheme').value||null,sort:i,updated_by:user.email}));
+    const rows=impRows.map((r,i)=>({meet_id:MEET_ID,ev_no:r.ev_no||null,name:r.name,start_at:laToIso(meet.meet_date,r.hm),scheme_id:$('impScheme').value||null,sort:i,updated_by:user.email,...(alertsReady?{meet_event_id:matchEvent(r.name)}:{})}));
     await db(sb.from('meet_schedule').insert(rows)); await loadAll(); renderSched(); flash(rows.length+' events imported.'); }catch(e){ flash(e.message,true); } }; }
 
 // ---------- Call schemes ----------
 function renderSchemes(){
   $('pane').innerHTML=`<div class="card mb-2 text-sm text-gray-600">A call scheme is the set of calls for an event and how many minutes before its start each goes out. Pick a scheme for each event on the Schedule tab. The two built-in schemes can't be edited; make your own with <b>New scheme</b>.</div>
     ${schemes.map(s=>`<div class="card mb-2" data-sid="${s.id}"><div class="flex gap-2 items-center flex-wrap mb-2"><b>${esc(s.name)}</b>${s.builtin?'<span class="text-xs bg-gray-100 rounded px-2">built in</span>':`<button class="btn-sm border bg-white ml-auto" data-sdel="${s.id}">Delete scheme</button>`}</div>
-      <div class="flex gap-2 flex-wrap">${(s.calls||[]).map((c,i)=>`<div class="border rounded-lg p-2 text-sm"><input class="in" style="width:9rem" data-sl="${i}" value="${esc(c.label)}" ${s.builtin?'disabled':''}><br><input class="in mt-1" style="width:4rem" type="number" data-sm="${i}" value="${c.minutes}" ${s.builtin?'disabled':''}> min before</div>`).join('')}
+      <div class="flex gap-2 flex-wrap">${(s.calls||[]).map((c,i)=>`<div class="border rounded-lg p-2 text-sm"><input class="in" style="width:9rem" data-sl="${i}" value="${esc(c.label)}" ${s.builtin?'disabled':''}><br><input class="in mt-1" style="width:4rem" type="number" data-sm="${i}" value="${c.minutes}" ${s.builtin?'disabled':''}> min before${alertsReady?`<br><label class="text-xs"><input type="checkbox" data-sn="${i}" ${c.notify!==false?'checked':''} ${s.builtin?'disabled':''}> Alert parents</label>`:''}</div>`).join('')}
       ${s.builtin?'':'<button class="btn-sm border bg-white self-center" data-sadd>+ call</button>'}</div></div>`).join('')}
     <div class="card"><div class="flex gap-2 items-center flex-wrap"><input class="in" id="newName" placeholder="Scheme name, e.g. Relays 20 / 10 / 5"><button class="btn-sm bg-blue-600 text-white" id="newScheme">New scheme</button></div></div>`;
   $('newScheme').onclick=async()=>{ const n=$('newName').value.trim(); if(!n) return flash('Give the scheme a name.',true);
     try{ await db(sb.from('call_schemes').insert({name:n,calls:[{label:'1st Call',minutes:30},{label:'Report Time',minutes:10}]})); await loadAll(); renderSchemes(); }catch(e){ flash(e.message,true); } };
   $('pane').querySelectorAll('[data-sid]').forEach(card=>{ const s=schemes.find(x=>x.id===card.dataset.sid); if(s.builtin) return;
-    const save=async()=>{ const calls=[...card.querySelectorAll('[data-sl]')].map((el,i)=>({label:el.value.trim()||'Call',minutes:Math.max(0,parseInt(card.querySelector(`[data-sm="${i}"]`).value,10)||0)})).sort((a,b)=>b.minutes-a.minutes);
+    const save=async()=>{ const calls=[...card.querySelectorAll('[data-sl]')].map((el,i)=>({label:el.value.trim()||'Call',minutes:Math.max(0,parseInt(card.querySelector(`[data-sm="${i}"]`).value,10)||0),notify:card.querySelector(`[data-sn="${i}"]`)?card.querySelector(`[data-sn="${i}"]`).checked:true})).sort((a,b)=>b.minutes-a.minutes);
       try{ await db(sb.from('call_schemes').update({calls}).eq('id',s.id)); s.calls=calls; }catch(e){ flash(e.message,true); } };
     card.querySelectorAll('input').forEach(i=>i.onchange=save);
-    card.querySelector('[data-sadd]')?.addEventListener('click',async()=>{ s.calls=[...s.calls,{label:'New call',minutes:5}]; await db(sb.from('call_schemes').update({calls:s.calls}).eq('id',s.id)); renderSchemes(); }); });
+    card.querySelector('[data-sadd]')?.addEventListener('click',async()=>{ s.calls=[...s.calls,{label:'New call',minutes:5,notify:true}]; await db(sb.from('call_schemes').update({calls:s.calls}).eq('id',s.id)); renderSchemes(); }); });
   $('pane').querySelectorAll('[data-sdel]').forEach(b=>b.onclick=async()=>{ if(!confirm('Delete this scheme? Events using it will have no calls until you pick another.')) return; try{ await db(sb.from('call_schemes').delete().eq('id',b.dataset.sdel)); await loadAll(); renderSchemes(); }catch(e){ flash(e.message,true); } }); }
 
 // ---------- sign-in ----------
