@@ -114,7 +114,7 @@ async function openMeet(){
   $('pick').classList.add('hidden'); $('meetView').classList.remove('hidden');
   $('meetTitle').textContent=meet.name+' · '+meet.meet_date;
   try{ await loadAll(); }catch(e){ $('pane').innerHTML=`<div class="card border-2 border-red-300 text-red-800"><b>Call Room isn't set up on the database yet.</b><div class="text-sm mt-1">${esc(e.message)}. A site admin needs to run <code>supabase/2026-12-01-call-room.sql</code> once.</div></div>`; return; }
-  paintHead(); render(); setInterval(tick,1000); setInterval(async()=>{ if(!document.hidden&&tab!=='sched'&&tab!=='schemes'){ try{ await loadAll(); paintHead(); render(); }catch(e){} } },8000);
+  paintHead(); render(); setInterval(tick,1000); setInterval(async()=>{ if(!document.hidden&&tab!=='sched'&&tab!=='schemes'){ try{ const y=scrollY; await loadAll(); paintHead(); render(); scrollTo(0,y); }catch(e){} } },8000);
 }
 async function listMeets(){
   $('pick').classList.remove('hidden');
