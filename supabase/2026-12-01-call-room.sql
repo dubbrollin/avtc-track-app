@@ -1,6 +1,6 @@
 -- 2026-12-01: Call Room (call schemes + Live Calls countdown for meet day).
 -- Additive only: four new tables, nothing existing is altered. Run once with supabase\run-sql.ps1.
--- Who can use it: the same people as Meet Day Staging (public.can_stage(): admins, timers, data entry).
+-- Who can use it: the same people who can upload results (public.can_upload_results(): site admins, team admins, timers).
 begin;
 
 -- A call scheme = the set of calls for an event and how many minutes before the start each goes out.
@@ -56,7 +56,7 @@ do $$ declare t text; begin
   foreach t in array array['call_schemes','meet_schedule','meet_call_marks','meet_clock'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists "stagers all" on public.%I', t);
-    execute format('create policy "stagers all" on public.%I for all to authenticated using (public.can_stage()) with check (public.can_stage())', t);
+    execute format('create policy "stagers all" on public.%I for all to authenticated using (public.can_upload_results()) with check (public.can_upload_results())', t);
   end loop;
 end $$;
 

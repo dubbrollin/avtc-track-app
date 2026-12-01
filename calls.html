@@ -42,7 +42,7 @@
 <div class="max-w-5xl mx-auto p-3">
   <div id="login" class="card max-w-lg mx-auto">
     <h1 class="text-xl font-bold">Call Room</h1>
-    <p class="text-sm text-gray-600 mb-2">Call times and countdowns for the clerking table. Sign in with the account a VYC admin added you with (the same one as Meet Day Staging).</p>
+    <p class="text-sm text-gray-600 mb-2">Call times and countdowns for the clerking table. Sign in with the account a VYC admin added you with (the same one you use to upload results).</p>
     <div id="loginWidget"></div>
   </div>
   <div id="app" class="hidden">
@@ -109,7 +109,7 @@ async function loadAll(){
     db(sb.from('meet_clock').select('*').eq('meet_id',MEET_ID).maybeSingle()) ]);
   sched=s; schemes=sc; marks=mk; clock=ck; }
 async function openMeet(){
-  const rows=await db(sb.rpc('staging_meets')); meet=rows.find(m=>m.id===MEET_ID);
+  const rows=await db(sb.from('meets').select('id,name,meet_date').order('meet_date')); meet=rows.find(m=>m.id===MEET_ID);
   if(!meet){ $('pane').innerHTML='<div class="card">Meet not found.</div>'; return; }
   $('pick').classList.add('hidden'); $('meetView').classList.remove('hidden');
   $('meetTitle').textContent=meet.name+' · '+meet.meet_date;
@@ -118,7 +118,7 @@ async function openMeet(){
 }
 async function listMeets(){
   $('pick').classList.remove('hidden');
-  const rows=await db(sb.rpc('staging_meets')), today=new Date().toLocaleDateString('en-CA',{timeZone:TZ});
+  const rows=await db(sb.from('meets').select('id,name,meet_date').order('meet_date')), today=new Date().toLocaleDateString('en-CA',{timeZone:TZ});
   rows.sort((a,b)=>(a.meet_date<today)-(b.meet_date<today)||a.meet_date.localeCompare(b.meet_date));
   $('meetList').innerHTML=rows.length?rows.slice(0,30).map(m=>`<a class="block border rounded-lg p-2 hover:bg-blue-50 ${m.meet_date===today?'border-blue-600 border-2':''}" href="calls.html?meet=${m.id}"><b>${esc(m.name)}</b> <span class="text-sm text-gray-600">${esc(m.meet_date)}</span></a>`).join(''):'<p class="text-sm text-gray-500">No meets on the schedule yet.</p>'; }
 
@@ -262,7 +262,7 @@ sb.auth.onAuthStateChange(async(_e,session)=>{
   sb=supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { lock: (n,t,fn)=>fn() } });
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   try{ if(window.leagueReady) await window.leagueReady;
-    if(!(await db(sb.rpc('can_stage')))){ $('msg').innerHTML=''; $('app').innerHTML='<div class="card max-w-lg mx-auto"><b>Not set up for the Call Room yet.</b><p class="text-sm mt-1">It is for VYC admins, timers and data entry people. Ask a site admin to add <b>'+esc(user.email)+'</b>.</p></div>'; return; }
+    if(!(await db(sb.rpc('can_upload_results')))){ $('msg').innerHTML=''; $('app').innerHTML='<div class="card max-w-lg mx-auto"><b>Not set up for the Call Room yet.</b><p class="text-sm mt-1">It is for VYC admins, team admins and timers. Ask a site admin to add <b>'+esc(user.email)+'</b>.</p></div>'; return; }
     if(MEET_ID) await openMeet(); else await listMeets();
   }catch(e){ $('app').insertAdjacentHTML('afterbegin',`<div class="card text-red-700">Something went wrong: ${esc(e.message||e)}</div>`); } });
 </script>
