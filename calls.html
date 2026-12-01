@@ -119,7 +119,7 @@ async function openMeet(){
 async function listMeets(){
   $('pick').classList.remove('hidden');
   const rows=await db(sb.from('meets').select('id,name,meet_date').order('meet_date')), today=new Date().toLocaleDateString('en-CA',{timeZone:TZ});
-  rows.sort((a,b)=>(a.meet_date<today)-(b.meet_date<today)||a.meet_date.localeCompare(b.meet_date));
+  rows.sort((a,b)=>(a.meet_date<today)-(b.meet_date<today)||(a.meet_date<today?b.meet_date.localeCompare(a.meet_date):a.meet_date.localeCompare(b.meet_date)));
   $('meetList').innerHTML=rows.length?rows.slice(0,30).map(m=>`<a class="block border rounded-lg p-2 hover:bg-blue-50 ${m.meet_date===today?'border-blue-600 border-2':''}" href="calls.html?meet=${m.id}"><b>${esc(m.name)}</b> <span class="text-sm text-gray-600">${esc(m.meet_date)}</span></a>`).join(''):'<p class="text-sm text-gray-500">No meets on the schedule yet.</p>'; }
 
 // ---------- header, pause, alerts ----------
