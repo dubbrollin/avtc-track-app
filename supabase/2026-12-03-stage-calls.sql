@@ -89,26 +89,29 @@ end $$;
 revoke all on function public.staging_call_announced(uuid[],boolean) from public, anon;
 grant execute on function public.staging_call_announced(uuid[],boolean) to authenticated;
 
--- Who to alert for one call: parents of athletes entered in the called events (called only by call-notify, with the service key).
+-- Who to alert for one call (called only by call-notify, with the service key): every family supposed to be at that meet
+-- (meet_families, 2026-12-02), naming their athletes entered in the called event, and separately those in a called division.
 -- Nobody for a practice meet, or any meet that isn't today (Pacific): testing or looking at an old meet must never reach parents.
-create or replace function public.stage_call_targets(p_call uuid)
-returns table(email text, athletes text[], push jsonb)
+drop function if exists public.stage_call_targets(uuid);
+create function public.stage_call_targets(p_call uuid)
+returns table(email text, athletes text[], division_athletes text[], push jsonb)
 language sql stable security definer set search_path to 'public' as $$
-  select x.em,
-         array_agg(distinct x.fn order by x.fn),
+  select x.email,
+         coalesce(array_agg(distinct x.first_name order by x.first_name) filter (where x.entered), '{}'),
+         coalesce(array_agg(distinct x.first_name order by x.first_name) filter (where x.in_division and not x.entered), '{}'),
          coalesce((select jsonb_agg(jsonb_build_object('endpoint', p.endpoint, 'p256dh', p.p256dh, 'auth', p.auth))
-                   from public.msg_push_subs p where lower(p.email) = x.em), '[]'::jsonb)
+                   from public.msg_push_subs p where lower(p.email) = x.email), '[]'::jsonb)
   from (
-    select lower(r.email) as em, r.first_name as fn
+    select f.email, f.first_name,
+           exists (select 1 from jsonb_array_elements(c.groups) g where g->>'division' = f.division and g->>'gender' = f.gender) as in_division,
+           exists (select 1 from public.entries e join public.meet_events ev on ev.id = e.meet_event_id
+                    where e.registration_id = f.registration_id and ev.meet_id = c.meet_id and ev.code = c.event_code and ev.is_relay = c.is_relay) as entered
     from public.stage_calls c
-    join public.meet_events ev on ev.meet_id = c.meet_id and ev.code = c.event_code and ev.is_relay = c.is_relay
-      and exists (select 1 from jsonb_array_elements(c.groups) g where g->>'division' = ev.division and g->>'gender' = ev.gender)
-    join public.entries e on e.meet_event_id = ev.id
-    join public.registrations r on r.id = e.registration_id
     join public.meets m on m.id = c.meet_id and not coalesce(m.is_practice,false) and m.meet_date = (now() at time zone 'America/Los_Angeles')::date
-    where c.id = p_call and r.email is not null
+    cross join lateral public.meet_families(m.id) f
+    where c.id = p_call
   ) x
-  group by x.em
+  group by x.email
 $$;
 revoke all on function public.stage_call_targets(uuid) from public, anon, authenticated;
 grant execute on function public.stage_call_targets(uuid) to service_role;

@@ -28,8 +28,16 @@ so the clerking table and announcer hear calls without anyone running a second s
 - Combined races are called as one, with all their event numbers.
 - A button already sent shows the time; tapping again asks before sending again.
 - Calls need signal; without it the page says the call was not sent.
-- Parent alerts: once the call-alerts change is on the server, a staging call alerts parents of athletes **entered** in those events, once per event and call level. At meets where nobody is entered yet, nobody is alerted.
+- Parent alerts: once the change is on the server, a staging call alerts every family at the meet (see below), once per event and call level.
 - The live database change is run only after Riley says yes, with a backup first.
+
+## Added by Riley on 2026-12-02 (volunteers)
+- Volunteers sign in with their own account and a code; chosen: **meet-day code**, then **a code per team** so we know who is who.
+- Their event takes them straight there. One person per field event, up to two for the running events.
+- Every change is recorded: who, which team, which event, what mark, what time.
+- Call alerts go to **every family at the meet** (chosen over "that division only"), only for the meet happening that day.
+
+Builder's calls: two spots are shared by all running events together; a quiet spot frees after 10 minutes; staff accounts are not limited; volunteers never get birth dates or the Meet Manager download; families who answered "not coming" are left out.
 
 ## Other apps
 Same feature goes into My Track Manager and My League Hub in this job (standing rule). Neither has the Call Room yet.

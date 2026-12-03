@@ -1,9 +1,9 @@
 // Supabase Edge Function: call-notify
-// Sends the "your athlete's event is being called" app notification to the parents of every athlete entered in an event.
+// Sends the "this event is being called" app notification to every family supposed to be at that meet.
 // Call Room calls it right after a clerk marks a call Made:   { schedule_id, call_idx }
 // Meet Day Staging calls it right after sending a call:        { stage_call_id }   (anyone who can stage)
-// Call Room alerts need public.can_upload_results; staging alerts need public.can_stage. Each call alerts once
-// (meet_call_alerts is unique per event + call). Who is entered comes from the registered entries (entries -> registrations).
+// Call Room alerts need public.can_upload_results; staging alerts need public.can_stage_meet. Each call alerts once
+// (meet_call_alerts is unique per event + call). Who gets it: public.meet_families; who is entered: entries.
 // Uses the same notification keys and parent devices as Team Messenger (msg_push_subs), so a parent turns this on in
 // Team Messenger -> My alerts -> app notifications.
 // Deploy: copy this folder to /opt/avtc/stack/volumes/functions/call-notify on the server (see server-move/call-alerts-db.ps1).
@@ -19,7 +19,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 type Sub = { endpoint: string; p256dh: string; auth: string };
-type Target = { email: string; athletes: string[]; push: Sub[] | null };
+type Target = { email: string; athletes: string[]; division_athletes: string[]; push: Sub[] | null };
 
 const vapidReady = (() => {
   const pub = Deno.env.get("VAPID_PUBLIC_KEY"), priv = Deno.env.get("VAPID_PRIVATE_KEY"), subject = Deno.env.get("VAPID_SUBJECT");
@@ -28,6 +28,13 @@ const vapidReady = (() => {
 })();
 
 const names = (a: string[]) => a.length <= 1 ? (a[0] || "Your athlete") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+// Every family at the meet gets every call; the words depend on whether it is their athlete's event.
+const bodyFor = (t: Target, what: string, report: string) => {
+  if (t.athletes?.length) return `${names(t.athletes)} — ${what}. ${report}`;
+  const d = t.division_athletes || [];
+  if (d.length) return `${what} is being called. If ${names(d)} ${d.length > 1 ? "are" : "is"} in it, ${report.charAt(0).toLowerCase()}${report.slice(1)}`;
+  return `${what} is being called.`;
+};
 const fmt = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" });
 
 async function sendPush(payload: string, s: Sub): Promise<"ok" | "gone" | "fail"> {
@@ -59,12 +66,11 @@ async function deliver(admin: ReturnType<typeof createClient>, targets: Target[]
 // A call made from Meet Day Staging (stage_calls). Alerts once per race / flight and call level.
 const LEVELS = ["", "1st call", "2nd call", "Final call"];
 async function stagingCall(url: string, caller: ReturnType<typeof createClient>, id: string) {
-  const { data: ok } = await caller.rpc("can_stage");
-  if (!ok) return json({ error: "Only admins, timers and data entry people can send call alerts." }, 403);
-  if (!vapidReady) return json({ error: "Notification keys are not set on the server." }, 500);
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-  const { data: c } = await admin.from("stage_calls").select("id,title,level,ev_nos,alerted_at").eq("id", id).maybeSingle();
-  if (!c) return json({ error: "Call not found." }, 404);
+  const { data: c } = await admin.from("stage_calls").select("id,meet_id,title,level,ev_nos,alerted_at").eq("id", id).maybeSingle();
+  const { data: ok } = c ? await caller.rpc("can_stage_meet", { p_meet: c.meet_id }) : { data: false };
+  if (!c || !ok) return json({ error: "Only the people staging this meet can send its call alerts." }, 403);
+  if (!vapidReady) return json({ error: "Notification keys are not set on the server." }, 500);
   // look first: a call sent before anyone is entered must not use up this event's one alert
   const { data: targets, error: e2 } = await admin.rpc("stage_call_targets", { p_call: id });
   if (e2) return json({ error: e2.message }, 500);
@@ -74,7 +80,7 @@ async function stagingCall(url: string, caller: ReturnType<typeof createClient>,
   const list = (targets || []) as Target[];
   const { devices, failed, noDevice } = await deliver(admin, list, (t) => ({
     title: `${LEVELS[c.level]}: ${c.title}`,
-    body: `${names(t.athletes)} — Event ${c.ev_nos.join(" and ")}, ${c.title}. Report to the staging area.`,
+    body: bodyFor(t, `Event ${c.ev_nos.join(" and ")}, ${c.title}`, "Report to the staging area."),
     url: `${APP_URL}/parent.html`,
     tag: `vyc-stage-${id}`,
   }));
@@ -97,7 +103,6 @@ Deno.serve(async (req) => {
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
     const { data: ev, error: e1 } = await admin.from("meet_schedule").select("id,meet_id,name,start_at,meet_event_id,scheme_id").eq("id", schedule_id).maybeSingle();
     if (e1 || !ev) return json({ error: "Event not found." }, 404);
-    if (!ev.meet_event_id) return json({ sent: false, reason: "not_linked" });
     const { data: mark } = await admin.from("meet_call_marks").select("state").eq("schedule_id", schedule_id).eq("call_idx", call_idx).maybeSingle();
     if (!mark || mark.state !== "made") return json({ sent: false, reason: "not_made" });
     const { data: sc } = ev.scheme_id ? await admin.from("call_schemes").select("calls").eq("id", ev.scheme_id).maybeSingle() : { data: null };
@@ -115,7 +120,7 @@ Deno.serve(async (req) => {
 
     const { devices, failed, noDevice } = await deliver(admin, (targets || []) as Target[], (t) => ({
       title: `${call.label}: ${ev.name}`,
-      body: `${names(t.athletes)} — ${ev.name}${ev.start_at ? ` starts ${fmt(ev.start_at)}` : ""}.`,
+      body: bodyFor(t, ev.name, ev.start_at ? `It starts ${fmt(ev.start_at)}.` : "Report to the staging area."),
       url: `${APP_URL}/parent.html`,
       tag: `vyc-call-${schedule_id}-${call_idx}`,
     }));

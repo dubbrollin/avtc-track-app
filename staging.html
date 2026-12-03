@@ -44,6 +44,8 @@
   .sticky-top{position:sticky;top:0;z-index:20}
   .warn{color:#b45309;font-size:.8rem}
   .err{color:#b91c1c;font-size:.8rem}
+  /* a volunteer is on one event: no other tabs, no other field events */
+  body.is-vol #modeBar, body.is-vol #allMeets, body.is-vol [data-field]:not(.active), body.vol-field #laneLabel, body.vol-field #laneBar{display:none}
   .callbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:8px;border:1px solid #fecaca;background:#fef2f2;border-radius:10px}
   .callbtn{border:2px solid #b91c1c;color:#b91c1c;background:#fff;border-radius:8px;padding:.5rem .9rem;font-weight:700}
   .callbtn.on{background:#b91c1c;color:#fff}
@@ -63,13 +65,24 @@
 <div class="max-w-5xl mx-auto p-3">
   <div id="login" class="card max-w-lg mx-auto">
     <h1 class="text-xl font-bold">Meet Day Staging</h1>
-    <p class="text-sm text-gray-600 mb-2">For the staging area, field event judges and the Meet Manager table. Sign in with the account a VYC admin added you with.</p>
+    <p class="text-sm text-gray-600 mb-2"><b>Volunteers:</b> sign in with your own email (or Google), then enter your team's code for today's meet and pick the event you're helping with. Meet staff sign in with the account a VYC admin added.</p>
     <div id="loginWidget"></div>
   </div>
 
   <div id="app" class="hidden">
     <div id="msg" style="position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:60;width:min(640px,94vw)"></div>
     <div id="offline" class="hidden card border-2 border-amber-400 bg-amber-50 text-sm mb-2"><b>No connection.</b> Showing the list saved on this device. Ticking and sending heats needs a connection — keep the tablet on a hotspot.</div>
+
+    <div id="volJoin" class="card max-w-lg mx-auto hidden">
+      <h1 class="text-xl font-bold mb-1">Volunteer sign-in</h1>
+      <p class="text-sm text-gray-600 mb-3">Everything you enter is recorded with your name, email, team code and the time.</p>
+      <label class="block text-sm font-semibold">Meet<select id="vjMeet" class="w-full border rounded p-2 mt-1 mb-2 font-normal"></select></label>
+      <label class="block text-sm font-semibold">Your first and last name<input id="vjName" class="w-full border rounded p-2 mt-1 mb-2 font-normal" autocomplete="name" maxlength="60"></label>
+      <label class="block text-sm font-semibold">Your team's code for today<input id="vjCode" class="w-full border rounded p-2 mt-1 mb-2 font-normal text-2xl tracking-widest" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="6 digits"></label>
+      <label class="block text-sm font-semibold">What are you helping with?<select id="vjArea" class="w-full border rounded p-2 mt-1 mb-3 font-normal"></select></label>
+      <button class="btn bg-blue-600 text-white w-full" id="vjGo">Start</button>
+      <p id="vjMsg" class="text-sm text-red-700 mt-2" role="status" aria-live="polite"></p>
+    </div>
 
     <div id="pick" class="card hidden">
       <h1 class="text-xl font-bold mb-1">Meet Day Staging</h1>
@@ -80,20 +93,26 @@
     <div id="meetView" class="hidden">
       <div class="card mb-2">
         <div class="flex flex-wrap items-center gap-2 justify-between">
-          <div><div class="text-xs text-gray-500"><a class="underline" href="staging.html">All meets</a></div>
+          <div><div class="text-xs text-gray-500" id="allMeets"><a class="underline" href="staging.html">All meets</a></div>
             <h1 class="text-xl font-bold" id="meetTitle"></h1><div class="text-sm text-gray-600" id="meetSub"></div></div>
-          <div class="flex items-center gap-2 text-sm">
-            <span>Lanes on this track:</span>
+          <div class="flex items-center gap-2 text-sm flex-wrap" id="meetTools">
+            <span id="laneLabel">Lanes on this track:</span>
             <div class="tabbar" id="laneBar" style="flex-wrap:nowrap">
               <button class="tab" data-lanes="6">6</button><button class="tab" data-lanes="8">8</button><button class="tab" data-lanes="9">9</button>
             </div>
             <button class="btn-sm border bg-white" id="refreshBtn" title="Get the latest from the database">↻ Refresh</button>
           </div>
         </div>
+        <div id="volBar" class="hidden mt-3 rounded-lg border border-blue-300 bg-blue-50 p-2 text-sm flex flex-wrap items-center gap-2">
+          <span id="volWho"></span><label class="font-semibold">Helping with <select id="volArea" class="border rounded p-1 font-normal"></select></label>
+          <button class="btn-sm border bg-white ml-auto" id="volOut">Sign out of this event</button>
+        </div>
         <div class="tabbar mt-3" id="modeBar">
           <button class="tab" data-mode="track">Track staging</button>
           <button class="tab" data-mode="field">Field events</button>
           <button class="tab" data-mode="mm">Meet Manager table</button>
+          <button class="tab" data-mode="codes">Volunteers &amp; codes</button>
+          <button class="tab hidden" data-mode="log" id="logTab">Change log</button>
           <button class="tab hidden" data-mode="helpers" id="helpersTab">Data entry</button>
         </div>
       </div>
@@ -113,6 +132,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const MEET_ID=new URLSearchParams(location.search).get('meet');
 let fieldOpen=null, user=null, isAdmin=false, board=null, heats=[], fieldRows=[], mode=localStorage.getItem('stg_mode')||'track', trackSel=null, fieldSel=null, mmTimer=null;
 let athById={}, bests={}, entryCount={};
+let vol=null;   // set when this person is signed in as a volunteer for this meet
 let calls=[], callsReady=false;   // calls sent from staging; false until the 2026-12-03 database change is on the server
 const teamName=c=>((window.VYC_TEAMS||[]).find(t=>t.code===c)||{}).name||c;
 const LS=(k,v)=>{ const key='stg_'+(board?.meet?.id||MEET_ID)+'_'+k; if(v===undefined){ try{ return JSON.parse(localStorage.getItem(key)||'null'); }catch(e){ return null; } } localStorage.setItem(key,JSON.stringify(v)); };
@@ -130,12 +150,119 @@ sb.auth.onAuthStateChange(async(_e,session)=>{
 
 async function start(){
   if(window.leagueReady) await window.leagueReady;
+  const role=localStorage.getItem('stg_role_'+MEET_ID), cached=!!(MEET_ID&&localStorage.getItem('stg_'+MEET_ID+'_board'));
   let allowed=false;
-  try{ allowed=await rpc('can_stage'); }catch(e){ if(MEET_ID&&localStorage.getItem('stg_'+MEET_ID+'_board')) allowed=true; else throw e; }
-  if(!allowed){ $('msg').innerHTML='<div class="card max-w-lg mx-auto"><b>Not set up for staging yet.</b><p class="text-sm mt-1">Meet Day Staging is for VYC admins, timers and data entry people. Ask a site admin to add <b>'+esc(user.email)+'</b> on the Data entry tab.</p></div>'; return; }
+  try{ allowed=await rpc('can_stage'); }
+  catch(e){ if(!cached) throw e; if(role){ vol=JSON.parse(role); return openVolunteer(); } allowed=true; }
+  if(!allowed) return volunteerStart();
+  localStorage.removeItem('stg_role_'+MEET_ID);
   try{ const {data:c}=await sb.from('coaches').select('is_admin,team_admin').eq('email',user.email).maybeSingle(); isAdmin=!!(c&&(c.is_admin||c.team_admin)); }catch(e){}
-  $('helpersTab').classList.toggle('hidden',!isAdmin);
+  $('helpersTab').classList.toggle('hidden',!isAdmin); $('logTab').classList.toggle('hidden',!isAdmin);
   if(MEET_ID) await openMeet(MEET_ID); else await listMeets();
+}
+
+// ---------- VOLUNTEERS: own account + team code for today + the event they're helping with ----------
+const areaName=a=>{ const [k,v]=String(a||'').split(':'); const x=k==='F'?S.FIELD.find(f=>f.code===v):S.TRACK.find(t=>t.key===v); return x?x.name:''; };
+const areaOptions=sel=>`<optgroup label="Running events (2 people at a time)">${S.TRACK.map(t=>`<option value="T:${esc(t.key)}" ${sel==='T:'+t.key?'selected':''}>${esc(t.name)}</option>`).join('')}</optgroup>
+  <optgroup label="Field events (1 person at a time)">${S.FIELD.map(f=>`<option value="F:${f.code}" ${sel==='F:'+f.code?'selected':''}>${esc(f.name)}</option>`).join('')}</optgroup>`;
+const teamLabel=c=>c==='LEAGUE'?'League officials':teamName(c);
+const forgetMeet=id=>{ ['stg_'+id+'_board','stg_role_'+id].forEach(k=>localStorage.removeItem(k)); };   // athlete names don't stay on a volunteer's phone
+async function volunteerStart(){
+  let meets;
+  try{ meets=await rpc('volunteer_meets'); }
+  catch(e){ if(!/volunteer_meets/.test(e.message)) throw e; $('msg').innerHTML='<div class="card max-w-lg mx-auto"><b>Not set up for staging yet.</b><p class="text-sm mt-1">Meet Day Staging is for VYC admins, timers and data entry people. Ask a VYC admin to add you.</p></div>'; return; }
+  const here=meets.find(m=>m.id===MEET_ID);
+  if(here?.mine){ vol={name:here.name_given,team:here.team_code,area:here.area}; return openVolunteer(); }
+  if(MEET_ID) forgetMeet(MEET_ID);
+  const mine=meets.filter(m=>m.mine); if(!MEET_ID&&mine.length===1){ location.replace('staging.html?meet='+mine[0].id); return; }
+  $('volJoin').classList.remove('hidden');
+  if(!meets.length){ $('volJoin').innerHTML='<h1 class="text-xl font-bold mb-1">Volunteer sign-in</h1><p class="text-sm">There is no meet today. Volunteer sign-in opens on the day of the meet.</p>'; return; }
+  const pick=here||meets[0];
+  $('vjMeet').innerHTML=meets.map(m=>`<option value="${m.id}" ${m.id===pick.id?'selected':''}>${esc(m.name)}${m.is_practice?' (practice)':''}</option>`).join('');
+  $('vjName').value=pick.name_given||user.user_metadata?.full_name||'';
+  $('vjArea').innerHTML='<option value="">— pick your event —</option>'+areaOptions(pick.area);
+  $('vjGo').onclick=async()=>{ const id=$('vjMeet').value, area=$('vjArea').value; $('vjMsg').textContent=''; $('vjGo').disabled=true;
+    try{ const r=await rpc('staging_join',{p_meet:id,p_code:$('vjCode').value,p_name:$('vjName').value,p_area:area});
+      if(r.ok) location.replace('staging.html?meet='+id); else $('vjMsg').textContent=r.why; }
+    catch(e){ $('vjMsg').textContent=e.message; }
+    $('vjGo').disabled=false; };
+}
+// Point the page at the volunteer's event.
+function applyArea(a){ const [k,v]=String(a||'').split(':'); document.body.classList.toggle('vol-field',!!vol&&k==='F');
+  if(k==='F'&&S.FIELD.some(f=>f.code===v)){ mode='field'; fieldSel=v; fieldOpen=null; localStorage.setItem('stg_field',v); }
+  else { mode='track'; if(S.TRACK.some(t=>t.key===v)){ trackSel=v; localStorage.setItem('stg_track',v); } } }
+async function openVolunteer(){
+  if(!MEET_ID) return volunteerStart();
+  localStorage.setItem('stg_role_'+MEET_ID,JSON.stringify(vol));
+  document.body.classList.add('is-vol'); applyArea(vol.area);
+  await openMeet(MEET_ID);
+  $('volBar').classList.remove('hidden'); paintVolBar();
+  $('volArea').onchange=async()=>{ const a=$('volArea').value;
+    try{ const r=await rpc('staging_volunteer_area',{p_meet:MEET_ID,p_area:a}); if(!r.ok){ flash(r.why,true); return paintVolBar(); } }
+    catch(e){ flash('Could not switch: '+e.message,true); return paintVolBar(); }
+    vol.area=a; localStorage.setItem('stg_role_'+MEET_ID,JSON.stringify(vol)); applyArea(a); await loadAll(); setMode(mode); flash('You are now on '+areaName(a)+'.'); };
+  $('volOut').onclick=async()=>{ if(!confirm('Sign out of '+areaName(vol.area)+'? Someone else can then take it.')) return;
+    try{ await rpc('staging_volunteer_leave',{p_meet:MEET_ID}); }catch(e){ return flash('Not signed out: '+e.message,true); }
+    forgetMeet(MEET_ID); location.replace('staging.html'); };
+  setInterval(volPing,60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) volPing(); });
+}
+function paintVolBar(){ $('volWho').innerHTML=`Signed in: <b>${esc(vol.name)}</b> · ${esc(teamLabel(vol.team))}`; $('volArea').innerHTML=areaOptions(vol.area); }
+// Keeps the spot while the page is open; goes back to sign-in if the code changed or the spot went to someone else.
+async function volPing(){ if(document.hidden||!vol) return;
+  let r; try{ r=await rpc('staging_volunteer_ping',{p_meet:MEET_ID}); }catch(e){ return; }
+  if(r.ok) return;
+  if(r.ended){ forgetMeet(MEET_ID); alert('Your volunteer sign-in for this meet has ended. Sign in again with today\'s code.'); location.reload(); }
+  else flash(r.why,true);
+}
+
+// ---------- STAFF: team codes and who is signed in ----------
+async function renderCodes(){
+  $('pane').innerHTML='<div class="card">Loading…</div>';
+  let r; try{ r=await rpc('staging_codes',{p_meet:MEET_ID}); }
+  catch(e){ $('pane').innerHTML=`<div class="card text-sm">${/staging_codes/.test(e.message)?'Volunteer sign-in isn\'t set up on the database yet.':esc(e.message)}</div>`; return; }
+  if(mode!=='codes') return;
+  const url=location.origin+location.pathname.replace(/[^/]*$/,'')+'staging.html';
+  $('pane').innerHTML=`<div class="card mb-2"><h2 class="font-bold text-lg">Today's team codes</h2>
+    <p class="text-sm text-gray-600 mb-2">Give each team <b>only its own</b> code. Volunteers go to <b>${esc(url)}</b>, sign in with their own account and type it. One person at a time per field event; two on the running events. Codes stop working at the end of the day.</p>
+    ${r.open?'':'<p class="warn mb-2">This meet isn\'t today, so these codes won\'t sign anyone in yet. They are made fresh on meet day.</p>'}
+    <table class="st"><thead><tr><th>Team</th><th>Code</th><th></th></tr></thead><tbody>${r.codes.map(c=>`<tr><td>${esc(teamLabel(c.team_code))}</td><td class="text-2xl font-bold tracking-widest">${esc(c.code)}</td><td><button class="btn-sm border bg-white" data-newcode="${esc(c.team_code)}">New code</button></td></tr>`).join('')}</tbody></table></div>
+   <div class="card"><h2 class="font-bold text-lg mb-1">Volunteers signed in today</h2>
+    <div class="overflow-x-auto"><table class="st"><thead><tr><th>Name</th><th>Team code</th><th>Event</th><th>Status</th><th></th></tr></thead><tbody>${r.volunteers.map(v=>`<tr><td><b>${esc(v.name)}</b><div class="text-xs text-gray-500">${esc(v.email)}</div></td><td>${esc(teamLabel(v.team_code))}</td><td>${esc(areaName(v.area))}</td>
+      <td class="text-sm">${v.blocked?'<span class="err">Removed</span>':!v.signed_in?'Code changed':v.holding?'Active':'Quiet 10+ min'}</td>
+      <td>${v.blocked?`<button class="btn-sm border bg-white" data-vact="false" data-email="${esc(v.email)}">Let back in</button>`:`<button class="btn-sm border bg-white" data-vact="null" data-email="${esc(v.email)}">Free the spot</button> <button class="btn-sm border bg-white text-red-700" data-vact="true" data-email="${esc(v.email)}">Remove</button>`}</td></tr>`).join('')||'<tr><td colspan="5" class="text-gray-500">Nobody yet.</td></tr>'}</tbody></table></div></div>`;
+  $('pane').querySelectorAll('[data-newcode]').forEach(b=>b.onclick=async()=>{ if(!confirm('Make a new code for '+teamLabel(b.dataset.newcode)+'? Everyone signed in with the old one is signed out.')) return;
+    try{ await rpc('staging_codes',{p_meet:MEET_ID,p_new:b.dataset.newcode}); }catch(e){ return flash(e.message,true); } renderCodes(); });
+  $('pane').querySelectorAll('[data-vact]').forEach(b=>b.onclick=async()=>{ const act=JSON.parse(b.dataset.vact); if(act===true&&!confirm('Remove '+b.dataset.email+' and keep them out of this meet?')) return;
+    try{ await rpc('staging_volunteer_block',{p_meet:MEET_ID,p_email:b.dataset.email,p_block:act}); }catch(e){ return flash(e.message,true); } renderCodes(); });
+}
+
+// ---------- STAFF (admins): who changed what, and when. Read only. ----------
+let logQ='', logOwn=false, logUploads=false;
+const logTime=at=>new Date(at).toLocaleString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'});
+function renderLog(){
+  $('pane').innerHTML=`<div class="card mb-2"><h2 class="font-bold text-lg">Change log</h2>
+    <p class="text-sm text-gray-600 mb-2">Every heat, field mark, call and result change for this meet: who, which team code, what it was, what it became, and when. Nobody can edit it.</p>
+    <div class="flex flex-wrap gap-2 items-center text-sm"><input id="logQ" class="border rounded p-2 flex-1 min-w-[12rem]" placeholder="Search athlete, person or email" value="${esc(logQ)}">
+      <label><input type="checkbox" id="logOwn" ${logOwn?'checked':''}> Only changes to the person's own child</label>
+      <label><input type="checkbox" id="logUp" ${logUploads?'checked':''}> Include results added by upload</label></div></div><div id="logList" class="card">Loading…</div>`;
+  let t; $('logQ').oninput=()=>{ clearTimeout(t); t=setTimeout(()=>{ logQ=$('logQ').value; loadLog(); },400); };
+  $('logOwn').onchange=()=>{ logOwn=$('logOwn').checked; loadLog(); }; $('logUp').onchange=()=>{ logUploads=$('logUp').checked; loadLog(); };
+  loadLog();
+}
+async function loadLog(){
+  let q=sb.from('stage_log').select('*').eq('meet_id',MEET_ID);
+  const term=logQ.replace(/[^\p{L}\p{N} @._'-]/gu,'').trim();
+  if(term) q=q.or(['subject','name','email'].map(c=>`${c}.ilike."%${term}%"`).join(','));
+  if(logOwn) q=q.eq('own_athlete',true);
+  if(!logUploads) q=q.neq('action','Result added');
+  const {data,error}=await q.order('id',{ascending:false}).limit(500);
+  if(mode!=='log'||!$('logList')) return;
+  if(error){ $('logList').innerHTML=/stage_log/.test(error.message)?'The change log isn\'t set up on the database yet.':esc(error.message); return; }
+  $('logList').innerHTML=`<div class="overflow-x-auto"><table class="st"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Before</th><th>After</th></tr></thead><tbody>${data.map(x=>`<tr>
+    <td class="text-xs whitespace-nowrap">${esc(logTime(x.at))}</td>
+    <td class="text-sm"><b>${esc(x.name||x.email||'Server')}</b>${x.name?`<div class="text-xs text-gray-500">${esc(x.email)}</div>`:''}<div class="text-xs text-gray-500">${x.role==='volunteer'?'Volunteer · '+esc(teamLabel(x.team_code||'')):esc(x.role==='staff'?'Staff':'Server')}</div></td>
+    <td class="text-sm"><b>${esc(x.action)}</b>${x.event_code?' · '+esc(x.event_code):''}<div class="text-xs">${esc(x.subject||'')}</div>${x.own_athlete?'<span class="pill bg-red-100 text-red-800">Their own child</span>':''}</td>
+    <td class="text-xs">${esc(x.was||'')}</td><td class="text-xs">${esc(x.became||'')}</td></tr>`).join('')||'<tr><td colspan="5" class="text-gray-500">Nothing recorded.</td></tr>'}</tbody></table></div>${data.length===500?'<p class="text-xs text-gray-500 mt-2">Showing the newest 500. Search to find older ones.</p>':''}`;
 }
 
 async function listMeets(){
@@ -156,6 +283,7 @@ async function loadAll(){
     try{ localStorage.setItem('stg_'+MEET_ID+'_board',JSON.stringify({b,h,f,at:Date.now()})); }catch(e){}
     $('offline').classList.add('hidden');
   }catch(e){
+    if(vol&&/Not signed in for this meet/.test(e.message)){ forgetMeet(MEET_ID); location.reload(); }
     const c=JSON.parse(localStorage.getItem('stg_'+MEET_ID+'_board')||'null');
     if(!c) throw e; board=c.b; heats=c.h||[]; fieldRows=c.f||[]; $('offline').classList.remove('hidden');
   }
@@ -185,10 +313,10 @@ document.addEventListener('click',async e=>{
 });
 $('refreshBtn').onclick=async()=>{ await loadAll(); render(); flash('Up to date.'); };
 document.querySelectorAll('#modeBar [data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
-function setMode(m){ if(m==='helpers'&&!isAdmin) m='track'; mode=m; localStorage.setItem('stg_mode',m);
+function setMode(m){ if((m==='helpers'||m==='log')&&!isAdmin) m='track'; if(vol) m=String(vol.area).startsWith('F:')?'field':'track'; mode=m; localStorage.setItem('stg_mode',m);
   document.querySelectorAll('#modeBar [data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===m)); paintLanes(); render(); }
 function render(){ clearInterval(mmTimer);
-  if(mode==='track') renderTrack(); else if(mode==='field') renderField(); else if(mode==='mm') renderMM(); else renderHelpers(); }
+  if(mode==='track') renderTrack(); else if(mode==='field') renderField(); else if(mode==='mm') renderMM(); else if(mode==='codes') renderCodes(); else if(mode==='log') renderLog(); else renderHelpers(); }
 
 // ---------- event limits (rule IV.C.1; the database checks again and refuses) ----------
 function limitFor(div){ return ['Sub-Gremlin','Gremlin'].includes(div)?{max:3,relay:false}:div==='Intermediates'?{max:4,relay:false}:{max:4,relay:true}; }

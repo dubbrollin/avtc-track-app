@@ -176,7 +176,6 @@ async function markCall(c,state){ try{
   }catch(e){ flash(e.message,true); } }
 async function sendAlerts(c){
   const row=sched.find(r=>r.id===c.r.id), call=(schemeOf(row)?.calls||[])[c.i];
-  if(!row?.meet_event_id){ flash('Call marked. Not linked to a registered event, so no parent alerts were sent (Schedule tab, Registered event).',true); return; }
   if(call&&call.notify===false) return;
   const {data,error}=await sb.functions.invoke('call-notify',{body:{schedule_id:c.r.id,call_idx:c.i}});
   if(error){ flash('Call marked, but parent alerts failed: '+(error.message||error),true); return; }
@@ -225,7 +224,7 @@ function renderLive(){
   const t=nowMs(), noTime=sched.filter(r=>!r.start_at||!schemeOf(r));
   const row=c=>{ const done=!!c.mark, due=!done&&c.at<=t, soon=!done&&!due&&c.at-t<5*60000;
     return `<div class="call ${done?'done':due?'due':soon?'soon':''}"><span class="tm">${fmtTime(c.at)}</span>
-      <div class="flex-1 min-w-[10rem]"><b>${esc(c.label)}</b> · ${c.r.ev_no?'Event '+esc(c.r.ev_no)+' · ':''}${esc(c.r.name)}${c.r.clerk?` <span class="text-xs text-gray-500">(${esc(c.r.clerk)})</span>`:''}<div class="text-xs text-gray-500">starts ${fmtTime(c.r.start_at)}${alertsReady?(()=>{ const al=alertOf(c.r.id,c.i), rc=reach[c.r.id]; return al?` · parents alerted: ${al.parents} (${al.devices} sent)`:(rc&&rc.parents?` · ${rc.parents} ${rc.parents===1?'family':'families'}, ${rc.parents_with_alerts} with app alerts on`:(c.r.meet_event_id?' · no one entered':' · not linked to an event')); })():''}${done?` · ${c.mark.state==='skipped'?'skipped':'made'} ${fmtTime(c.mark.at)}${c.mark.by_email?' by '+esc(c.mark.by_email):''}`:''}</div></div>
+      <div class="flex-1 min-w-[10rem]"><b>${esc(c.label)}</b> · ${c.r.ev_no?'Event '+esc(c.r.ev_no)+' · ':''}${esc(c.r.name)}${c.r.clerk?` <span class="text-xs text-gray-500">(${esc(c.r.clerk)})</span>`:''}<div class="text-xs text-gray-500">starts ${fmtTime(c.r.start_at)}${alertsReady?(()=>{ const al=alertOf(c.r.id,c.i), rc=reach[c.r.id]; return al?` · parents alerted: ${al.parents} (${al.devices} sent)`:(rc&&rc.parents?` · ${rc.parents} ${rc.parents===1?'family':'families'}, ${rc.parents_with_alerts} with app alerts on`:' · no families on this meet yet'); })():''}${done?` · ${c.mark.state==='skipped'?'skipped':'made'} ${fmtTime(c.mark.at)}${c.mark.by_email?' by '+esc(c.mark.by_email):''}`:''}</div></div>
       ${done?`<button class="btn-sm border bg-white" data-undo="${c.r.id}|${c.i}">Undo</button>`:`<span data-cd="${c.at}" class="cd"></span><button class="btn-sm bg-green-600 text-white" data-made="${c.r.id}|${c.i}">Made</button><button class="btn-sm border bg-white" data-skip="${c.r.id}|${c.i}">Skip</button>`}</div>`; };
   let body='';
   if(groupBy==='event'){ const by={}; calls.forEach(c=>(by[c.r.id]=by[c.r.id]||[]).push(c)); body=Object.values(by).map(g=>`<div class="mb-3"><div class="font-bold text-sm mb-1">${g[0].r.ev_no?'Event '+esc(g[0].r.ev_no)+' · ':''}${esc(g[0].r.name)} <span class="text-gray-500 font-normal">${fmtTime(g[0].r.start_at)}</span></div>${g.map(row).join('')}</div>`).join(''); }
@@ -260,7 +259,7 @@ function renderSched(){
     <div id="impBox" class="hidden mt-2"><textarea id="impTxt" class="in w-full" rows="7" placeholder="Paste the order of events from Meet Manager (or any list with a time on each line):&#10;9:00 AM  1  Girls 100m Bantam&#10;9:10 AM  2  Boys 100m Bantam"></textarea>
       <div class="flex gap-2 mt-1 flex-wrap items-center"><select id="impScheme" class="in">${schemes.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
       <label class="text-sm"><input type="checkbox" id="impReplace"> Replace all current events</label><button class="btn-sm bg-blue-600 text-white" id="impGo">Preview</button></div><div id="impPrev" class="mt-2"></div></div></div>
-    <div class="card overflow-x-auto"><table class="sc"><tr><th>Ev #</th><th>Event</th><th>Start</th><th>Call scheme</th><th>Clerk</th>${alertsReady?'<th>Registered event (for parent alerts)</th><th>Reach</th>':''}<th></th></tr>
+    <div class="card overflow-x-auto"><table class="sc"><tr><th>Ev #</th><th>Event</th><th>Start</th><th>Call scheme</th><th>Clerk</th>${alertsReady?'<th>Registered event (names who is entered)</th><th>Reach</th>':''}<th></th></tr>
     ${rows.map(r=>`<tr class="${r.start_at&&r.scheme_id?'':'notime'}" data-id="${r.id}"><td><input class="in" style="width:3.5rem" data-f="ev_no" value="${esc(r.ev_no||'')}"></td>
       <td><input class="in" style="min-width:13rem" data-f="name" value="${esc(r.name)}"></td>
       <td><input class="in" type="time" data-f="time" value="${hhmm(r.start_at)}"></td>
