@@ -98,7 +98,7 @@ Files: `staging.html`, `staging.js`, `supabase/2026-11-26-meet-day-staging.sql`.
 ## Volunteers, team codes and the change log
 - Staff open the meet, tab **Volunteers & codes**: one 6-digit code per team (plus League officials). Give each team only its own. Codes work for that meet on that day only; **New code** signs that team out.
 - A volunteer opens staging.html, signs in with their own email or Google, types their name and team code, and picks the event. The page opens on it. Birth dates are not sent to volunteers; the Meet Manager table, Data entry and the Call Room stay staff only.
-- Spots: **one person per field event, two across all the running events**. A volunteer can only save into the spot they hold. A spot frees when they sign out or switch, after 10 minutes with the page closed or asleep, or when staff tap *Free the spot*. Staff accounts are not limited.
+- Spots: **one person per field event, two across all the running events**. A volunteer can only save into the spot they hold. A spot frees when they sign out or switch, after 10 minutes with the page closed or asleep, or when staff tap *Free the spot* (that person can't retake it for 30 minutes). Staff accounts are not limited. A volunteer can send at most 15 calls in 5 minutes.
 - Tab **Change log** (site and team admins): every heat, field mark, call and result change with the person, team code, before, after and time; changes to the person's own child are flagged. The app has no way to edit or delete it.
 - The name is whatever the volunteer types; the email is their account, and the team is the code they used.
 - Database: supabase/2026-12-04-staging-volunteers.sql (after 12-02 and 12-03). Practice meets take volunteers too, and never alert parents.

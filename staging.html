@@ -228,7 +228,7 @@ async function renderCodes(){
     <table class="st"><thead><tr><th>Team</th><th>Code</th><th></th></tr></thead><tbody>${r.codes.map(c=>`<tr><td>${esc(teamLabel(c.team_code))}</td><td class="text-2xl font-bold tracking-widest">${esc(c.code)}</td><td><button class="btn-sm border bg-white" data-newcode="${esc(c.team_code)}">New code</button></td></tr>`).join('')}</tbody></table></div>
    <div class="card"><h2 class="font-bold text-lg mb-1">Volunteers signed in today</h2>
     <div class="overflow-x-auto"><table class="st"><thead><tr><th>Name</th><th>Team code</th><th>Event</th><th>Status</th><th></th></tr></thead><tbody>${r.volunteers.map(v=>`<tr><td><b>${esc(v.name)}</b><div class="text-xs text-gray-500">${esc(v.email)}</div></td><td>${esc(teamLabel(v.team_code))}</td><td>${esc(areaName(v.area))}</td>
-      <td class="text-sm">${v.blocked?'<span class="err">Removed</span>':!v.signed_in?'Code changed':v.holding?'Active':'Quiet 10+ min'}</td>
+      <td class="text-sm">${v.blocked?'<span class="err">Removed</span>':!v.signed_in?'Signed out':v.holding?'Active':'Quiet 10+ min'}</td>
       <td>${v.blocked?`<button class="btn-sm border bg-white" data-vact="false" data-email="${esc(v.email)}">Let back in</button>`:`<button class="btn-sm border bg-white" data-vact="null" data-email="${esc(v.email)}">Free the spot</button> <button class="btn-sm border bg-white text-red-700" data-vact="true" data-email="${esc(v.email)}">Remove</button>`}</td></tr>`).join('')||'<tr><td colspan="5" class="text-gray-500">Nobody yet.</td></tr>'}</tbody></table></div></div>`;
   $('pane').querySelectorAll('[data-newcode]').forEach(b=>b.onclick=async()=>{ if(!confirm('Make a new code for '+teamLabel(b.dataset.newcode)+'? Everyone signed in with the old one is signed out.')) return;
     try{ await rpc('staging_codes',{p_meet:MEET_ID,p_new:b.dataset.newcode}); }catch(e){ return flash(e.message,true); } renderCodes(); });
@@ -237,16 +237,16 @@ async function renderCodes(){
 }
 
 // ---------- STAFF (admins): who changed what, and when. Read only. ----------
-let logQ='', logOwn=false, logUploads=false;
+let logQ='', logOwn=false, logHideAdds=false;
 const logTime=at=>new Date(at).toLocaleString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'});
 function renderLog(){
   $('pane').innerHTML=`<div class="card mb-2"><h2 class="font-bold text-lg">Change log</h2>
     <p class="text-sm text-gray-600 mb-2">Every heat, field mark, call and result change for this meet: who, which team code, what it was, what it became, and when. Nobody can edit it.</p>
     <div class="flex flex-wrap gap-2 items-center text-sm"><input id="logQ" class="border rounded p-2 flex-1 min-w-[12rem]" placeholder="Search athlete, person or email" value="${esc(logQ)}">
       <label><input type="checkbox" id="logOwn" ${logOwn?'checked':''}> Only changes to the person's own child</label>
-      <label><input type="checkbox" id="logUp" ${logUploads?'checked':''}> Include results added by upload</label></div></div><div id="logList" class="card">Loading…</div>`;
+      <label><input type="checkbox" id="logUp" ${logHideAdds?'checked':''}> Hide results added</label></div></div><div id="logList" class="card">Loading…</div>`;
   let t; $('logQ').oninput=()=>{ clearTimeout(t); t=setTimeout(()=>{ logQ=$('logQ').value; loadLog(); },400); };
-  $('logOwn').onchange=()=>{ logOwn=$('logOwn').checked; loadLog(); }; $('logUp').onchange=()=>{ logUploads=$('logUp').checked; loadLog(); };
+  $('logOwn').onchange=()=>{ logOwn=$('logOwn').checked; loadLog(); }; $('logUp').onchange=()=>{ logHideAdds=$('logUp').checked; loadLog(); };
   loadLog();
 }
 async function loadLog(){
@@ -254,7 +254,7 @@ async function loadLog(){
   const term=logQ.replace(/[^\p{L}\p{N} @._'-]/gu,'').trim();
   if(term) q=q.or(['subject','name','email'].map(c=>`${c}.ilike."%${term}%"`).join(','));
   if(logOwn) q=q.eq('own_athlete',true);
-  if(!logUploads) q=q.neq('action','Result added');
+  if(logHideAdds) q=q.neq('action','Result added');
   const {data,error}=await q.order('id',{ascending:false}).limit(500);
   if(mode!=='log'||!$('logList')) return;
   if(error){ $('logList').innerHTML=/stage_log/.test(error.message)?'The change log isn\'t set up on the database yet.':esc(error.message); return; }
@@ -332,7 +332,7 @@ const countBadge=a=>{ const c=entryCount[a.id]||{n:0}, L=limitFor(a.division); r
 const LEVELS=['','1st call','2nd call','Final call'];
 const callTime=at=>new Date(at).toLocaleTimeString('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit'});
 async function loadCalls(){
-  try{ const {data,error}=await sb.from('stage_calls').select('id,call_key,level,auto,at').eq('meet_id',MEET_ID).order('at');
+  try{ const {data,error}=vol?await sb.rpc('staging_calls_sent',{p_meet:MEET_ID}):await sb.from('stage_calls').select('id,call_key,level,auto,at').eq('meet_id',MEET_ID).order('at');
     if(error){ if(/stage_calls/.test(error.message)) callsReady=false; return; }
     calls=data||[]; callsReady=true; }catch(e){}
 }

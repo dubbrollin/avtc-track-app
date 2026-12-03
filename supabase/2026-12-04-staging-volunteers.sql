@@ -28,6 +28,8 @@ create table if not exists public.stage_volunteers (
   name       text not null,
   area       text,                             -- T:<race> or F:<field event>
   blocked    boolean not null default false,
+  freed_seat text,                             -- spot staff took back from them ...
+  freed_until timestamptz,                     -- ... which they can't retake before this
   last_seen  timestamptz not null default now(),   -- holds their spot; stale after 10 minutes
   joined_at  timestamptz not null default now(),
   primary key (meet_id, email)
@@ -104,7 +106,9 @@ $$;
 -- Why the spot can't be taken, or null when it is free. Callers hold the meet's spot lock.
 create or replace function public.stage_seat_refusal(p_meet uuid, p_area text) returns text
 language sql stable security definer set search_path to 'public' as $$
-  select case when cardinality(h) < case when public.stage_seat(p_area) = 'T' then 2 else 1 end then null
+  select case when exists (select 1 from public.stage_volunteers f where f.meet_id = p_meet and f.email = public.stage_me()
+                  and f.freed_seat = public.stage_seat(p_area) and f.freed_until > now()) then 'The meet staff freed this spot for someone else. Pick another event, or ask at the clerking table.'
+    when cardinality(h) < case when public.stage_seat(p_area) = 'T' then 2 else 1 end then null
     when public.stage_seat(p_area) = 'T' then 'The running events already have two people entering data: ' || array_to_string(h, ' and ') || '. One of them has to sign out first.'
     else 'This field event already has someone entering data: ' || array_to_string(h, ', ') || '. They have to sign out first.' end
   from (select public.stage_seat_holders(p_meet, p_area) h) q
@@ -152,7 +156,7 @@ revoke all on function public.stage_who(uuid) from public, anon, authenticated;
 -- One heat as a line of text: its status, then who is in each lane.
 create or replace function public.stage_heat_text(p_heat uuid) returns text
 language sql stable security definer set search_path to 'public' as $$
-  select h.status || ': ' || coalesce((select string_agg('L' || l.lane || ' ' ||
+  select h.status || ', ' || h.event_name || ', ' || h.lanes_total || ' lanes: ' || coalesce((select string_agg('L' || l.lane || ' ' ||
            case when l.registration_id is not null then coalesce(public.stage_who(l.registration_id), 'athlete')
                 else l.team_code || ' relay ' || l.relay_letter || ' [' || coalesce((select string_agg(public.stage_who(u.reg), ', ' order by u.ord) from unnest(l.runners) with ordinality u(reg, ord)), '') || ']' end
            || coalesce(' seed ' || l.seed_mark, ''), '; ' order by l.lane)
@@ -185,14 +189,19 @@ create trigger stage_log_field after insert or update or delete on public.field_
 -- Official results, however they are changed (upload, hand edit). Places recalculated by other triggers are not logged.
 create or replace function public.log_result() returns trigger
 language plpgsql security definer set search_path to 'public' as $$
-declare n public.results; was text; became text;
+declare n public.results; v_old text; v_new text;
 begin
   if pg_trigger_depth() > 1 and tg_op = 'UPDATE' then return null; end if;
-  if tg_op <> 'INSERT' then was := old.athlete_name || ' ' || coalesce(old.team_code,'') || ', mark ' || old.mark || ', place ' || coalesce(old.place::text,'none') || coalesce(', runners ' || old.relay_runners,''); n := old; end if;
-  if tg_op <> 'DELETE' then became := new.athlete_name || ' ' || coalesce(new.team_code,'') || ', mark ' || new.mark || ', place ' || coalesce(new.place::text,'none') || coalesce(', runners ' || new.relay_runners,''); n := new; end if;
-  if tg_op = 'UPDATE' and was = became and old.registration_id is not distinct from new.registration_id and old.event_code = new.event_code then return null; end if;
+  if tg_op <> 'INSERT' then v_old := old.athlete_name || ' ' || coalesce(old.team_code,'') || ', ' || coalesce(old.division,'') || ' ' || coalesce(old.gender,'') || ', mark ' || old.mark || ', place ' || coalesce(old.place::text,'none') || coalesce(', runners ' || old.relay_runners,''); n := old; end if;
+  if tg_op <> 'DELETE' then v_new := new.athlete_name || ' ' || coalesce(new.team_code,'') || ', ' || coalesce(new.division,'') || ' ' || coalesce(new.gender,'') || ', mark ' || new.mark || ', place ' || coalesce(new.place::text,'none') || coalesce(', runners ' || new.relay_runners,''); n := new; end if;
+  if tg_op = 'UPDATE' and v_old = v_new and old.registration_id is not distinct from new.registration_id and old.event_code = new.event_code then return null; end if;
+  if tg_op = 'INSERT' then
+    delete from public.stage_log where id = (select l.id from public.stage_log l where l.meet_id = n.meet_id and l.at = now() and l.action = 'Result deleted'
+        and l.event_code = n.event_code and l.subject = left(n.athlete_name,300) and l.was = left(v_new,2000) order by l.id limit 1);
+    if found then return null; end if;
+  end if;
   perform public.stage_log_add(n.meet_id, case tg_op when 'INSERT' then 'Result added' when 'UPDATE' then 'Result changed' else 'Result deleted' end,
-    n.event_code, n.athlete_name, was, became, array[n.registration_id]);
+    n.event_code, n.athlete_name, v_old, v_new, array[n.registration_id]);
   return null;
 end $$;
 drop trigger if exists stage_log_results on public.results;
@@ -206,6 +215,7 @@ declare m public.meets; t text; c text; today date := public.stage_today(); team
 begin
   perform public.stage_guard();
   select * into m from public.meets where id = p_meet; if m.id is null then raise exception 'Meet not found'; end if;
+  if p_new is not null then delete from public.stage_code_tries where meet_id = p_meet; end if;   -- a new code also clears the wrong-try count
   teams := m.team_codes;
   if coalesce(cardinality(teams),0) = 0 then
     teams := array(select distinct r.team_code from public.registrations r where r.status = 'verified' and r.team_code is not null
@@ -228,12 +238,12 @@ begin
                     from public.stage_volunteers v where v.meet_id = p_meet and v.day = today), '[]'::jsonb));
 end $$;
 
--- Staff: p_block true = remove and keep out, false = let back in, null = just sign them out (frees their spot).
+-- Staff: p_block true = remove and keep out, false = let back in, null = sign them out and hold them off that spot for 30 minutes.
 create or replace function public.staging_volunteer_block(p_meet uuid, p_email text, p_block boolean default true) returns void
 language plpgsql security definer set search_path to 'public' as $$
 begin
   perform public.stage_guard();
-  if p_block is null then delete from public.stage_volunteers where meet_id = p_meet and email = lower(p_email) and not blocked;
+  if p_block is null then update public.stage_volunteers set code = '-', last_seen = 'epoch', freed_seat = public.stage_seat(area), freed_until = now() + interval '30 minutes' where meet_id = p_meet and email = lower(p_email) and not blocked;
   else update public.stage_volunteers set blocked = p_block, last_seen = case when p_block then last_seen else 'epoch' end where meet_id = p_meet and email = lower(p_email); end if;
   if found then perform public.stage_log_add(p_meet, case when p_block is null then 'Volunteer signed out by staff' when p_block then 'Volunteer removed' else 'Volunteer let back in' end, null, lower(p_email), null, null); end if;
 end $$;
@@ -252,14 +262,15 @@ $$;
 -- Wrong codes are counted (and the answer is returned, not raised, so the count is kept).
 create or replace function public.staging_join(p_meet uuid, p_code text, p_name text, p_area text) returns jsonb
 language plpgsql security definer set search_path to 'public' as $$
-declare me text := public.stage_me(); why text; k public.stage_codes; today date := public.stage_today(); nm text := left(trim(coalesce(p_name,'')),60);
+declare me text := public.stage_me(); mine int; why text; k public.stage_codes; today date := public.stage_today(); nm text := left(trim(coalesce(p_name,'')),60);
 begin
   if me = '' then return jsonb_build_object('ok', false, 'why', 'Please sign in first.'); end if;
   if length(nm) < 3 then return jsonb_build_object('ok', false, 'why', 'Type your first and last name.'); end if;
   if not public.stage_area_ok(p_area) then return jsonb_build_object('ok', false, 'why', 'Pick what you are helping with.'); end if;
   if not public.stage_meet_open(p_meet) then return jsonb_build_object('ok', false, 'why', 'Volunteer sign-in opens on the day of the meet.'); end if;
-  if (select count(*) from public.stage_code_tries where meet_id = p_meet and email = me and at > now() - interval '1 hour') >= 8
-     or (select count(*) from public.stage_code_tries where meet_id = p_meet and at > now() - interval '1 hour') >= 150 then
+  select count(*) into mine from public.stage_code_tries where meet_id = p_meet and email = me and at > now() - interval '1 hour';
+  -- once a meet has a flood of wrong codes, anyone who has already missed once waits; a first try with the right code still gets in
+  if mine >= 8 or (mine >= 1 and (select count(*) from public.stage_code_tries where meet_id = p_meet and at > now() - interval '1 hour') >= 150) then
     return jsonb_build_object('ok', false, 'why', 'Too many wrong codes. Wait an hour, or ask the meet staff.');
   end if;
   if exists (select 1 from public.stage_volunteers where meet_id = p_meet and email = me and day = today and blocked) then
@@ -311,7 +322,7 @@ language plpgsql security definer set search_path to 'public' as $$
 begin
   if public.is_stage_volunteer(p_meet) then
     perform public.stage_log_add(p_meet, 'Signed out as volunteer', null, null, null, null);
-    delete from public.stage_volunteers where meet_id = p_meet and email = public.stage_me() and not blocked;
+    update public.stage_volunteers set code = '-', last_seen = 'epoch' where meet_id = p_meet and email = public.stage_me() and not blocked;
   end if;
 end $$;
 revoke all on function public.staging_volunteer_area(uuid,text), public.staging_volunteer_ping(uuid), public.staging_volunteer_leave(uuid) from public, anon;
@@ -319,8 +330,16 @@ grant execute on function public.staging_volunteer_area(uuid,text), public.stagi
 revoke all on function public.staging_codes(uuid,text), public.staging_volunteer_block(uuid,text,boolean), public.volunteer_meets(), public.staging_join(uuid,text,text,text) from public, anon;
 grant execute on function public.staging_codes(uuid,text), public.staging_volunteer_block(uuid,text,boolean), public.volunteer_meets(), public.staging_join(uuid,text,text,text) to authenticated;
 
-drop policy if exists "stagers read" on public.stage_calls;
-create policy "stagers read" on public.stage_calls for select to authenticated using (public.can_stage_meet(meet_id));
+-- The calls already sent, for the buttons on the page (volunteers don't read the table: it holds email addresses).
+create or replace function public.staging_calls_sent(p_meet uuid) returns jsonb
+language plpgsql stable security definer set search_path to 'public' as $$
+begin
+  perform public.stage_guard_meet(p_meet);
+  return coalesce((select jsonb_agg(jsonb_build_object('id', id, 'call_key', call_key, 'level', level, 'auto', auto, 'at', at) order by at)
+                     from public.stage_calls where meet_id = p_meet), '[]'::jsonb);
+end $$;
+revoke all on function public.staging_calls_sent(uuid) from public, anon;
+grant execute on function public.staging_calls_sent(uuid) to authenticated;
 
 -- ---------- the staging functions, now open to today's volunteers of that meet ----------
 create or replace function public.check_entry() returns trigger
@@ -397,7 +416,7 @@ begin
        and (coalesce(cardinality(m.team_codes),0) = 0 or x.team_code = any(m.team_codes))
   ),
   ent as (
-    select e.registration_id reg, ev.code event_code, ev.is_relay, e.relay_team, e.leg, coalesce(e.entered_by,'') entered_by
+    select e.registration_id reg, ev.code event_code, ev.is_relay, e.relay_team, e.leg, case when public.can_stage() then coalesce(e.entered_by,'') when e.entered_by like 'staging:%' then 'staging:' else '' end entered_by
       from public.entries e join public.meet_events ev on ev.id = e.meet_event_id
      where e.meet_id = p_meet
   )
@@ -418,7 +437,7 @@ language plpgsql stable security definer set search_path to 'public' as $$
 begin
   perform public.stage_guard_meet(p_meet);
   return coalesce((
-    select jsonb_agg(to_jsonb(h) || jsonb_build_object('lanes',
+    select jsonb_agg((to_jsonb(h) - case when public.can_stage() then '' else 'updated_by' end) || jsonb_build_object('lanes',
              coalesce((select jsonb_agg(to_jsonb(l) order by l.lane) from public.stage_lanes l where l.heat_id = h.id), '[]'::jsonb))
            order by h.event_code, h.race_key, h.heat_no)
       from public.stage_heats h where h.meet_id = p_meet), '[]'::jsonb);
@@ -428,13 +447,16 @@ create or replace function public.staging_field(p_meet uuid) returns jsonb
 language plpgsql stable security definer set search_path to 'public' as $$
 begin
   perform public.stage_guard_meet(p_meet);
-  return coalesce((select jsonb_agg(to_jsonb(f)) from public.field_marks f where f.meet_id = p_meet), '[]'::jsonb);
+  return coalesce((select jsonb_agg(to_jsonb(f) - case when public.can_stage() then '' else 'updated_by' end) from public.field_marks f where f.meet_id = p_meet), '[]'::jsonb);
 end $$;
 
 create or replace function public.staging_set_lanes(p_meet uuid, p_lanes int) returns void
 language plpgsql security definer set search_path to 'public' as $$
 begin
   perform public.stage_guard_write(p_meet, 'T');
+  if (select lanes from public.stage_meet where meet_id = p_meet) is distinct from p_lanes then
+    perform public.stage_log_add(p_meet, 'Track lanes changed', null, null, (select lanes::text from public.stage_meet where meet_id = p_meet), p_lanes::text);
+  end if;
   insert into public.stage_meet (meet_id, lanes, updated_by) values (p_meet, p_lanes, auth.jwt()->>'email')
   on conflict (meet_id) do update set lanes = excluded.lanes, updated_by = excluded.updated_by, updated_at = now();
 end $$;
@@ -572,7 +594,14 @@ language plpgsql security definer set search_path to 'public' as $$
 declare v_meet uuid := (p->>'meet_id')::uuid; v_auto boolean := coalesce((p->>'auto')::boolean,false);
         v_id uuid; v_at timestamptz; v_nos int[]; v_title text;
 begin
-  perform public.stage_guard_write(v_meet, case when p->>'kind' = 'field' then 'F:' || (p->>'event_code') else 'T' end);
+  if (p->>'kind' = 'field') is distinct from (p->>'event_code' in ('LJ','HJ','SP','JT')) then raise exception 'That is not an event that can be called.'; end if;
+  perform public.stage_guard_write(v_meet, case when p->>'event_code' in ('LJ','HJ','SP','JT') then 'F:' || (p->>'event_code') else 'T' end);
+  p := jsonb_set(p, '{groups}', coalesce((select jsonb_agg(x.g order by x.g->>'division', x.g->>'gender')
+          from (select distinct jsonb_build_object('division', e->>'division', 'gender', e->>'gender') g from jsonb_array_elements(p->'groups') e) x), '[]'::jsonb));
+  if not public.can_stage() and (select count(*) from public.stage_log where meet_id = v_meet and email = public.stage_me()
+        and action like 'Call sent%' and at > now() - interval '5 minutes') >= 15 then
+    raise exception 'That is a lot of calls in a few minutes. Wait a moment, or ask the meet staff.';
+  end if;
   v_nos := array(select jsonb_array_elements_text(p->'ev_nos')::int);
   v_title := public.stage_call_title(p->>'event_code', coalesce((p->>'is_relay')::boolean,false), p->'groups');
   if v_title is null or coalesce(cardinality(v_nos),0) not between 1 and 12 or exists (select 1 from unnest(v_nos) n where n not between 1 and 200) then
