@@ -73,7 +73,7 @@ A meet marked **practice** (`meets.is_practice`) is for trying the page out. Its
 Nov 26, 2026: **"PRACTICE - Meet Day Staging test (not a real meet)"** was created for Riley with SCTC, WVE, LRR, SFR and FP. Those are the 5 teams with the most certified 2026 athletes who have results: 1,176 athletes in all. Delete it when you're done testing; its entries go with it.
 
 ## If something breaks on meet day
-Meet Manager still has every heat it has imported. Fall back to the paper heat sheets and field event sheets from valleyconference.org. With no connection, the page shows the last list it loaded on that device, but ticking and sending need a connection (use a phone hotspot).
+Meet Manager still has every heat it has imported. Fall back to the paper heat sheets and field event sheets from valleyconference.org. With no connection the page keeps working from the last list it loaded on that device (see Offline saving).
 
 ## Tested (Nov 26, 2026)
 - **Database:** 26 automated checks on a real Postgres engine. They cover permissions, season-best seeding, limits (including the 4th-event refusal), relays, late adds, scratches, and re-saving for an athlete already at the limit.
@@ -102,3 +102,11 @@ Files: `staging.html`, `staging.js`, `supabase/2026-11-26-meet-day-staging.sql`.
 - Tab **Change log** (site and team admins): every heat, field mark, call and result change with the person, team code, before, after and time; changes to the person's own child are flagged. The app has no way to edit or delete it.
 - The name is whatever the volunteer types; the email is their account, and the team is the code they used.
 - Database: supabase/2026-12-04-staging-volunteers.sql (after 12-02 and 12-03). Practice meets take volunteers too, and never alert parents.
+
+## Offline saving
+- Heats, lane changes, ticks and field marks typed without signal wait on that phone and upload in order when it returns. The page must have been opened once with signal.
+- A waiting change uploads only under the sign-in of the person who typed it. Staff can take over another person's waiting changes ("Upload under my name"); the log then shows the staff member.
+- If the server's copy of that heat or athlete changed meanwhile, the page asks which to keep. A change the database refuses is listed. If the volunteer's spot was taken or their sign-in ended, changes are held, with Try again / Throw them away.
+- A volunteer cannot sign out or switch events with changes waiting.
+- The change log stamps the upload time and adds an "Entered offline" line with the time typed (phone clock). Calls are never saved for later.
+- Database: supabase/2026-12-05-offline-note.sql.
