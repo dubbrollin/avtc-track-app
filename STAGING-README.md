@@ -92,7 +92,7 @@ Files: `staging.html`, `staging.js`, `supabase/2026-11-26-meet-day-staging.sql`.
 - Track calls go to the next event in running order: Seed heats = 1st call (Ev 96 calls Ev 97); heat 2 sent to Meet Manager = 2nd call (2 heats: the first one); last heat sent = Final call. Field calls go to the next flight of that event: "Done checking in" = 1st call; first 2nd-attempt mark = 2nd call; first 3rd-attempt mark = Final. High jump: half or fewer of the starters left = 2nd call, one left = Final. "Flight done" sends the Final call if it never went.
 - Skipped: divisions with nobody on the meet's teams, races already in heats, flights marked done or already marking. Automatic calls never repeat.
 - The Call Room (calls.html) has the announcer list: every call waits there until tapped Announced. It checks every 5 seconds and pops up each new call with chime and voice. Keep it open on the announcer's device.
-- Database: supabase/2026-12-03-stage-calls.sql. Parent alerts use the call-notify function and reach every family at that meet (verified athletes on the meet's teams, except those who answered "not coming"), only for a real meet dated today. The message names the family's athletes when it is their event.
+- Database: supabase/2026-12-03-stage-calls.sql. Calls are not sent to phones (since Dec 3). Parents read them on the Call Board (callboard.html): every signed-in parent with a certified athlete on one of the meet's teams, except those who answered "not coming". It names only the viewer's own athletes. Staff can also open any meet's board, practice meets included. Database: supabase/2026-12-08-call-board.sql.
 - Order logic tests: node --test tests/*.test.mjs
 
 ## Volunteers, team codes and the change log
@@ -101,7 +101,7 @@ Files: `staging.html`, `staging.js`, `supabase/2026-11-26-meet-day-staging.sql`.
 - Spots: **one person per field event, two across all the running events**. A volunteer can only save into the spot they hold. A spot frees when they sign out or switch, after 10 minutes with the page closed or asleep, or when staff tap *Free the spot* (that person can't retake it for 30 minutes). Staff accounts are not limited. A volunteer can send at most 15 calls in 5 minutes.
 - Tab **Change log** (site and team admins): every heat, field mark, call and result change with the person, team code, before, after and time; changes to the person's own child are flagged. The app has no way to edit or delete it.
 - The name is whatever the volunteer types; the email is their account, and the team is the code they used.
-- Database: supabase/2026-12-04-staging-volunteers.sql (after 12-02 and 12-03). Practice meets take volunteers too, and never alert parents.
+- Database: supabase/2026-12-04-staging-volunteers.sql (after 12-02 and 12-03). Practice meets take volunteers too, and never show on a parent's Call Board.
 
 ## Offline saving
 - Heats, lane changes, ticks and field marks typed without signal wait on that phone and upload in order when it returns. The page must have been opened once with signal.

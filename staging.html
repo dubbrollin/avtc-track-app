@@ -536,12 +536,9 @@ async function sendCall(i,level,auto,fromKey){
     if(/staging_call/.test(e.message)) return auto?null:{text:`Calls aren't set up on the database yet, so the ${what} was not sent.`,bad:true};
     return {text:`The ${what} was not sent: ${e.message}`,bad:true}; }
   if(!r||!r.sent) return null;
-  calls.push({id:r.id,call_key:i.key,level,auto,at:r.at}); paintCallBar(i); alertParents(r.id,what);
-  return {text:`📣 ${what} sent to the Call Room.`};
+  calls.push({id:r.id,call_key:i.key,level,auto,at:r.at}); paintCallBar(i);
+  return {text:`📣 ${what} sent to the Call Room and the parents' Call Board.`};
 }
-// Parent notifications, when the call-alerts change is on the server. Quiet otherwise: the call itself has already gone out.
-async function alertParents(id,what){ try{ const {data}=await sb.functions.invoke('call-notify',{body:{stage_call_id:id}});
-  if(data?.sent&&data.devices) flash(`📣 ${what} sent. Parents alerted: ${data.parents} ${data.parents===1?'family':'families'}.`); }catch(e){} }
 // Track: calls for the next race in the running order follow this race's heats (1st at Seed heats, then trackLevel).
 // Nothing once that next race is in heats itself.
 async function autoCallTrack(r,level){

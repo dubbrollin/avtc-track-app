@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#001C3B"><link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Call Board</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="theme.css?v=b3">
+<script src="theme.js?v=b3"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script><script src="shared.js"></script>
+<style>
+  .btn{padding:.6rem 1rem;border-radius:.5rem;font-weight:600}
+  .card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .call{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px;margin-bottom:8px}
+  .call.recent{border:2px solid #dc2626;background:#fef2f2}
+  .call.yours{border:3px solid #1d4ed8;background:#eff6ff}
+  .lvl{display:inline-block;font-size:12px;font-weight:800;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:#1e3a8a;color:#fff}
+  .lvl.l3{background:#dc2626}
+</style>
+</head><body class="text-gray-900"><header class="topnav"><div class="topnav-inner">
+  <a class="brand" href="home.html">VYC <b>Track &amp; Field</b></a>
+  <nav>
+    <a href="home.html">Home</a>
+    <a href="parent.html">Parent Dashboard</a>
+    <a href="callboard.html" class="active">Call Board</a>
+    <a href="schedule.html">Schedule</a>
+    <a href="results.html">Results</a>
+  </nav>
+</div></header>
+<div class="max-w-2xl mx-auto p-3">
+  <div id="login" class="card">
+    <h1 class="text-xl font-bold">Call Board</h1>
+    <p class="text-sm text-gray-600 mb-2">Event calls at your athlete's meet. Sign in with the email you registered your athlete with.</p>
+    <div id="loginWidget"></div>
+  </div>
+  <div id="app" class="hidden">
+    <div id="pick" class="card hidden"><h1 class="text-xl font-bold mb-1">Call Board</h1><p class="text-sm text-gray-600 mb-2">Your meets.</p><div id="meetList" class="space-y-2"></div></div>
+    <div id="board" class="hidden">
+      <div class="card">
+        <div class="text-xs text-gray-500"><a class="underline" href="callboard.html?all=1">All my meets</a></div>
+        <h1 class="text-xl font-bold" id="meetTitle"></h1>
+        <div class="text-sm text-gray-600" id="meetSub"></div>
+        <div class="text-xs mt-1" id="status" role="status"></div>
+      </div>
+      <div id="paused" class="hidden card border-2 border-amber-500 bg-amber-50 font-semibold"></div>
+      <div id="calls" aria-live="polite"></div>
+    </div>
+    <div id="msg"></div>
+  </div>
+</div>
+<script>
+const CFG=window.APP_CONFIG, $=id=>document.getElementById(id);
+let sb=supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { lock: (n,t,fn)=>fn() } });
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TZ='America/Los_Angeles', Q=new URLSearchParams(location.search), MEET_ID=Q.get('meet');
+const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:TZ});
+const day=d=>new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+const time=t=>new Date(t).toLocaleTimeString('en-US',{timeZone:TZ,hour:'numeric',minute:'2-digit'});
+const list=a=>a.length<=1?(a[0]||''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+const rpc=async(fn,args)=>{ let q=sb.rpc(fn,args); if(q.abortSignal&&window.AbortSignal&&AbortSignal.timeout) q=q.abortSignal(AbortSignal.timeout(20000));
+  const {data,error}=await q; if(error) throw error; return data; };
+const problem=t=>{ $('msg').innerHTML=`<div class="card border-2 border-red-300 text-red-800">${esc(t)}</div>`; };
+
+async function showList(meets){
+  $('pick').classList.remove('hidden');
+  $('meetList').innerHTML=meets.length?meets.map(m=>`<a class="block border rounded-lg p-3 ${m.meet_date===today()?'border-2 border-blue-600':''}" href="callboard.html?meet=${esc(m.id)}">
+      <b>${esc(m.name)}</b>${m.is_practice?' <span class="lvl">Practice</span>':''}<div class="text-sm text-gray-600">${esc(day(m.meet_date))}${m.meet_date===today()&&!m.is_practice?' · today':''}${m.athletes?.length?' · '+esc(list(m.athletes)):''}</div></a>`).join('')
+    :'<p class="text-sm text-gray-600">No meets for your athletes right now. A meet shows here once your athlete is certified, their team is on it and you haven\'t answered "not coming".</p>';
+}
+
+// ---------- the board ----------
+let lastSig=null, updatedAt=null, loading=false;
+function paint(b){
+  const m=b.meet;
+  $('meetTitle').textContent=m.name;
+  $('meetSub').textContent=day(m.date)+(m.is_practice?' · practice meet':'')+(m.athletes?.length?' · your athletes: '+list(m.athletes):'');
+  $('paused').classList.toggle('hidden',!b.paused_at); if(b.paused_at) $('paused').textContent='The meet is paused since '+time(b.paused_at)+'.';
+  const sig=JSON.stringify(b.calls)+'|'+Math.floor(Date.now()/60000); if(sig===lastSig) return; lastSig=sig;
+  $('calls').innerHTML=b.calls.length?b.calls.map(c=>{
+    const recent=Date.now()-new Date(c.at).getTime()<10*60000, yours=c.yours.length>0;
+    const note=yours?`<div class="font-bold text-blue-800 mt-1">${esc(list(c.yours))} ${c.yours.length>1?'are':'is'} in this event. Report to the staging area.</div>`
+      :c.age_group.length?`<div class="text-sm text-gray-700 mt-1">${esc(list(c.age_group))}'s age group.</div>`:'';
+    return `<div class="call ${yours&&recent?'yours':recent?'recent':''}">
+      <div class="flex justify-between gap-2 items-center"><span class="lvl ${c.level===3?'l3':''}">${esc(c.label)}</span><span class="font-bold tabular-nums">${esc(time(c.at))}</span></div>
+      <div class="text-lg font-extrabold mt-1">${c.ev?'Event '+esc(c.ev)+' · ':''}${esc(c.title)}</div>${note}</div>`; }).join('')
+    :'<div class="card text-sm text-gray-600">No calls yet. They show here by themselves as they go out. Keep this page open.</div>';
+}
+function paintStatus(bad){
+  $('status').className='text-xs mt-1 '+(bad?'text-red-700 font-bold':'text-gray-500');
+  $('status').textContent=bad?'No connection. '+(updatedAt?'This list is from '+time(updatedAt)+'. ':'')+'Listen for the announcer.'
+    :'Updates by itself · last checked '+new Date(updatedAt).toLocaleTimeString('en-US',{timeZone:TZ,hour:'numeric',minute:'2-digit',second:'2-digit'});
+}
+async function refresh(){
+  if(loading||document.hidden) return; loading=true;
+  try{ const b=await rpc('call_board',{p_meet:MEET_ID}); updatedAt=Date.now(); $('msg').innerHTML=''; $('board').classList.remove('hidden'); paint(b); paintStatus(false); }
+  catch(e){ if(e.code==='42501'){ $('board').classList.add('hidden'); problem(e.message); } else { $('board').classList.remove('hidden'); paintStatus(true); } }
+  finally{ loading=false; }
+}
+
+async function start(){
+  if(MEET_ID){ await refresh(); setInterval(refresh,5000); document.addEventListener('visibilitychange',refresh); window.addEventListener('online',refresh); return; }
+  const meets=await rpc('call_board_meets');
+  const now=meets.filter(m=>m.meet_date===today()&&!m.is_practice);
+  if(now.length===1&&!Q.get('all')){ location.replace('callboard.html?meet='+encodeURIComponent(now[0].id)); return; }   // meet day: straight to the board
+  showList(meets);
+}
+
+// ---------- sign-in ----------
+window.mountLoginWidget(sb,$('loginWidget'),{hint:'Use the email you registered your athlete with.'});
+sb.auth.onAuthStateChange(async(_e,session)=>{
+  const user=session?.user||null; if(!user||window.__authDone===user.id) return; window.__authDone=user.id;
+  sb=supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { lock: (n,t,fn)=>fn() } });
+  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  try{ await start(); }catch(e){ problem('Could not load the call board. Check your connection and reload. ('+(e.message||e)+')'); } });
+</script>
+</body></html>

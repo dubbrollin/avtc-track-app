@@ -105,7 +105,7 @@ window.hytekRoster = function(rows, cfg){
 window.DEMO_LOGINS = [
   { key:'coach',     label:'a coach',      home:'coach.html',                  pages:['coach.html','entries.html','team.html','messages.html'] },
   { key:'teamadmin', label:'a team admin', home:'coach.html?view=roster',      pages:['coach.html','admin.html','entries.html','meets-admin.html','team.html','messages.html'] },
-  { key:'parent',    label:'a parent',     home:'parent.html',                 pages:['parent.html','entries.html','team.html','pay.html'] },
+  { key:'parent',    label:'a parent',     home:'parent.html',                 pages:['parent.html','callboard.html','entries.html','team.html','pay.html'] },
   { key:'timer',     label:'a timer',      home:'meets-admin.html?view=timer', pages:['meets-admin.html'] } ];
 window.isDemoEmail = e => /@lookaround\.demo$/i.test(e || '');
 
