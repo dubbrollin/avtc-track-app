@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="theme.css?v=b3">
 <script src="theme.js?v=b3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script><script src="shared.js"></script><script src="staging.js?v=2"></script>
+<script src="config.js"></script><script src="shared.js"></script><script src="staging.js?v=3"></script>
 <style>
   .btn{padding:.5rem .9rem;border-radius:.5rem;font-weight:600}
   .btn-sm{padding:.3rem .6rem;border-radius:.4rem;font-weight:600;font-size:.85rem}
@@ -44,6 +44,9 @@
   .sticky-top{position:sticky;top:0;z-index:20}
   .warn{color:#b45309;font-size:.8rem}
   .err{color:#b91c1c;font-size:.8rem}
+  .callbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:8px;border:1px solid #fecaca;background:#fef2f2;border-radius:10px}
+  .callbtn{border:2px solid #b91c1c;color:#b91c1c;background:#fff;border-radius:8px;padding:.5rem .9rem;font-weight:700}
+  .callbtn.on{background:#b91c1c;color:#fff}
   .seedbar{position:sticky;bottom:12px;z-index:15;margin-top:10px}
   .seedbar .btn{width:100%;font-size:1.05rem;padding:.8rem 1rem;box-shadow:0 6px 18px rgba(15,23,42,.25)}
 </style>
@@ -110,6 +113,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const MEET_ID=new URLSearchParams(location.search).get('meet');
 let fieldOpen=null, user=null, isAdmin=false, board=null, heats=[], fieldRows=[], mode=localStorage.getItem('stg_mode')||'track', trackSel=null, fieldSel=null, mmTimer=null;
 let athById={}, bests={}, entryCount={};
+let calls=[], callsReady=false;   // calls sent from staging; false until the 2026-12-03 database change is on the server
 const teamName=c=>((window.VYC_TEAMS||[]).find(t=>t.code===c)||{}).name||c;
 const LS=(k,v)=>{ const key='stg_'+(board?.meet?.id||MEET_ID)+'_'+k; if(v===undefined){ try{ return JSON.parse(localStorage.getItem(key)||'null'); }catch(e){ return null; } } localStorage.setItem(key,JSON.stringify(v)); };
 const flash=(t,bad)=>{ $('msg').innerHTML=`<div class="card ${bad?'border-2 border-red-400 bg-red-50 text-red-800':'border-2 border-green-400 bg-green-50 text-green-800'} text-sm mb-2">${esc(t)}</div>`; clearTimeout(window.__fl); window.__fl=setTimeout(()=>$('msg').innerHTML='',bad?12000:3500); };
@@ -155,6 +159,7 @@ async function loadAll(){
     const c=JSON.parse(localStorage.getItem('stg_'+MEET_ID+'_board')||'null');
     if(!c) throw e; board=c.b; heats=c.h||[]; fieldRows=c.f||[]; $('offline').classList.remove('hidden');
   }
+  await loadCalls();
   athById={}; board.athletes.forEach(a=>{ a.sortName=(a.last_name+' '+a.first_name).toLowerCase(); athById[a.id]=a; });
   bests={}; board.bests.forEach(x=>{ (bests[x.reg]??={})[x.event_code]=x; });
   entryCount={}; board.entries.forEach(e=>{ const c=entryCount[e.reg]??={n:0,relay:0,list:[]}; c.n++; if(e.is_relay) c.relay++; c.list.push(e.event_code+(e.is_relay?'R':'')); });
@@ -194,6 +199,59 @@ function limitProblem(a, isRelay){
   return null;
 }
 const countBadge=a=>{ const c=entryCount[a.id]||{n:0}, L=limitFor(a.division); return `<span class="pill ${c.n>=L.max?'bg-red-100 text-red-800':c.n?'bg-gray-100 text-gray-700':'bg-gray-50 text-gray-400'}" title="${esc((c.list||[]).join(', '))}">${c.n}/${L.max}</span>`; };
+
+// ---------- CALLS (shown on the Call Room) ----------
+const LEVELS=['','1st call','2nd call','Final call'];
+const callTime=at=>new Date(at).toLocaleTimeString('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit'});
+async function loadCalls(){
+  try{ const {data,error}=await sb.from('stage_calls').select('id,call_key,level,auto,at').eq('meet_id',MEET_ID).order('at');
+    if(error){ if(/stage_calls/.test(error.message)) callsReady=false; return; }
+    calls=data||[]; callsReady=true; }catch(e){}
+}
+const callInfo=(kind,evnos,groups,name,code,relay)=>({kind, evnos, groups, code, relay:!!relay, key:evnos.join('+'), title:`${groups.map(g=>S.gName(g.division,g.gender)).join(' + ')} ${name}`});
+const raceInfo=r=>callInfo('track',r.evnos,r.groups,r.name,r.code,r.t.relay);
+const flightInfo=(ev,groups)=>callInfo('field',S.flightEvnos(ev,groups),groups,ev.name,ev.code,false);
+const evText=i=>`Ev ${i.evnos.join(' + ')} · ${i.title}`;
+function callBarHtml(i){
+  const btn=l=>{ const c=calls.filter(x=>x.call_key===i.key&&x.level===l).slice(-1)[0];
+    return `<button class="callbtn ${c?'on':''}" data-call="${l}">${c?'✓ ':''}${LEVELS[l]}${c?' '+callTime(c.at):''}</button>`; };
+  return `<div class="callbar" data-callbar="${esc(i.key)}"><span class="text-sm font-bold">📣 Call ${esc(i.evnos.map(n=>'Ev '+n).join(' + '))}</span>${[1,2,3].map(btn).join('')}</div>`;
+}
+function paintCallBar(i){ document.querySelectorAll(`[data-callbar="${CSS.escape(i.key)}"]`).forEach(el=>{ el.outerHTML=callBarHtml(i); }); wireCallBar(i); }
+function wireCallBar(i){ document.querySelectorAll(`[data-callbar="${CSS.escape(i.key)}"] [data-call]`).forEach(b=>b.onclick=async()=>{ const l=+b.dataset.call;
+  const was=calls.filter(x=>x.call_key===i.key&&x.level===l).slice(-1)[0];
+  if(was&&!confirm(`${LEVELS[l]} for ${evText(i)} went out at ${callTime(was.at)}. Send it again?`)) return;
+  b.disabled=true; const msg=await sendCall(i,l,false,null); b.disabled=false; if(msg) flash(msg.text,msg.bad); }); }
+// Sends one call. Returns {text,bad} to show, or null when an automatic call had already gone out.
+async function sendCall(i,level,auto,fromKey){
+  const what=`${LEVELS[level]} for ${evText(i)}`; let r;
+  try{ r=await rpc('staging_call',{p:{meet_id:MEET_ID,kind:i.kind,call_key:i.key,from_key:fromKey,ev_nos:i.evnos,title:i.title,level,auto,event_code:i.code,is_relay:i.relay,groups:i.groups}}); }
+  catch(e){ if(e.net||!navigator.onLine||/failed to fetch|networkerror|load failed|network request failed/i.test(e.message)) return {text:`No signal — the ${what} was NOT sent. Announce it by voice, or tap it again when the signal is back.`,bad:true};
+    if(/staging_call/.test(e.message)) return {text:`Calls aren't set up on the database yet, so the ${what} was not sent.`,bad:true};
+    return {text:`The ${what} was not sent: ${e.message}`,bad:true}; }
+  if(!r||!r.sent) return null;
+  calls.push({id:r.id,call_key:i.key,level,auto,at:r.at}); paintCallBar(i); alertParents(r.id,what);
+  return {text:`📣 ${what} sent to the Call Room.`};
+}
+// Parent notifications, when the call-alerts change is on the server. Quiet otherwise: the call itself has already gone out.
+async function alertParents(id,what){ try{ const {data}=await sb.functions.invoke('call-notify',{body:{stage_call_id:id}});
+  if(data?.sent&&data.devices) flash(`📣 ${what} sent. Parents alerted: ${data.parents} ${data.parents===1?'family':'families'}.`); }catch(e){} }
+// After Seed heats: Final call for the next race in the running order that has athletes and isn't in heats yet.
+async function autoCallTrack(r){
+  const n=S.nextTrack(r.evnos,(t,g)=>!board.athletes.some(a=>a.division===g.division&&a.gender===g.gender)
+    ||heats.some(h=>h.race_key.startsWith(t.key+'|')&&h.groups.some(x=>x.division===g.division&&x.gender===g.gender)));
+  if(!n) return null;
+  const nr=racesFor(n.t).find(x=>x.evnos.includes(n.evno)); if(!nr) return null;
+  return sendCall(raceInfo(nr),3,true,raceInfo(r).key);
+}
+// After Done checking in: Final call for the next flight of that field event that has athletes and hasn't started.
+async function autoCallField(ev,f){
+  const done=LS('fdone')||{};
+  const k=S.nextFlight(ev,f.i,(groups,i)=>{ const has=a=>groups.some(g=>g.division===a.division&&g.gender===a.gender);
+    return !board.athletes.some(has)||!!done[ev.code+'|'+i]||fieldRows.some(x=>x.event_code===ev.code&&has(x)&&(x.attempts||[]).length); });
+  if(k==null) return null;
+  return sendCall(flightInfo(ev,ev.flights[k]),3,true,flightInfo(ev,f.groups).key);
+}
 
 // ---------- TRACK ----------
 function racesFor(t){
@@ -258,7 +316,7 @@ function indivBody(r){
       <td class="font-semibold">${s.mark?esc(s.mark):'<span class="text-gray-400">NT</span>'}</td><td>${countBadge(a)}</td>
       <td class="text-sm">${p?`Heat ${p.heat} · ${r.t.chart==='water'?'Pos':'Lane'} ${p.lane}`:''}</td></tr>`;
   }).join('');
-  return `<div class="flex flex-wrap gap-2 mb-2"><button class="btn bg-blue-600 text-white" data-seed>Seed heats from ticked athletes</button>
+  return `${callBarHtml(raceInfo(r))}<div class="flex flex-wrap gap-2 mb-2"><button class="btn bg-blue-600 text-white" data-seed>Seed heats from ticked athletes</button>
       <button class="btn-sm border bg-white" data-allhere>Tick all</button><button class="btn-sm border bg-white" data-nonehere>Clear ticks</button></div>
     <div class="overflow-x-auto"><table class="st"><thead><tr><th>Here</th><th>Athlete</th><th>Comp #</th><th>Team</th><th>Season best</th><th>Events</th><th>Placed</th></tr></thead><tbody>${body||'<tr><td colspan="7" class="text-gray-500">No certified athletes on this meet\'s teams in this division.</td></tr>'}</tbody></table></div>
     ${seedBarHtml(r)}
@@ -271,7 +329,7 @@ function relayBody(r){
   const list=pend.map((x,i)=>{ const names=x.runners.map(id=>athById[id]?`${athById[id].first_name} ${athById[id].last_name}`:'?').join(', ');
     return `<tr class="here"><td><b>${esc(teamName(x.team_code))} ${esc(x.relay_letter)}</b></td><td class="text-sm">${esc(names)}</td><td class="font-semibold">${x.seed_mark?esc(x.seed_mark):'<span class="text-gray-400">NT</span>'}</td>
       <td>${placedKeys.has(x.team_code+'|'+x.relay_letter)?'<span class="pill bg-green-100 text-green-800">in a heat</span>':''} <button class="btn-sm border bg-white" data-relaydel="${i}">Remove</button></td></tr>`; }).join('');
-  return `<p class="text-sm text-gray-600 mb-2">Add each relay that is in the staging area. All 4 runners are required (each counts as one of their events). Seed: the team's <b>A</b> relay gets its best relay time this season, <b>B</b> the second best; a <b>C</b> relay (or any relay without a time) can have a time typed in or run with no time.</p>
+  return `${callBarHtml(raceInfo(r))}<p class="text-sm text-gray-600 mb-2">Add each relay that is in the staging area. All 4 runners are required (each counts as one of their events). Seed: the team's <b>A</b> relay gets its best relay time this season, <b>B</b> the second best; a <b>C</b> relay (or any relay without a time) can have a time typed in or run with no time.</p>
     <div class="grid gap-2 md:grid-cols-2">${teams.map(tc=>relayForm(r,tc)).join('')||'<p class="text-sm text-gray-500">No certified athletes on this meet\'s teams in this division.</p>'}</div>
     <table class="st mt-3"><thead><tr><th>Relay</th><th>Runners (legs 1-4)</th><th>Seed</th><th></th></tr></thead><tbody>${list||'<tr><td colspan="4" class="text-gray-500">No relays added yet.</td></tr>'}</tbody></table>
     ${seedBarHtml(r)}
@@ -318,6 +376,7 @@ function seedBarLabel(r,n){ return `${n} ${r.t.relay?(n===1?'relay':'relays'):'t
 function seedBarHtml(r){ const n=waitingToSeed(r);
   return `<div class="seedbar ${n?'':'hidden'}" data-seedbar><button class="btn bg-blue-600 text-white" data-seed>${seedBarLabel(r,n)}</button></div>`; }
 function wireBody(r,d){
+  wireCallBar(raceInfo(r));
   const updBar=()=>{ const n=waitingToSeed(r), bar=d.querySelector('[data-seedbar]'); if(!bar) return; bar.classList.toggle('hidden',!n); bar.querySelector('button').textContent=seedBarLabel(r,n); };
   const repaint=()=>{ d.querySelector('[data-body]').innerHTML=r.t.relay?relayBody(r):indivBody(r); wireBody(r,d); refreshSummary(r,d); };
   d.querySelectorAll('[data-here]').forEach(cb=>cb.onchange=async()=>{
@@ -333,7 +392,7 @@ function wireBody(r,d){
   d.querySelector('[data-allhere]')?.addEventListener('click',()=>tick(true));
   d.querySelector('[data-nonehere]')?.addEventListener('click',()=>tick(false));
   d.querySelectorAll('[data-seed]').forEach(b=>b.addEventListener('click',async()=>{ b.disabled=true;
-    try{ await seedRace(r); repaint(); setTimeout(()=>{ const h=d.querySelector('[data-heats]'); if(h&&h.innerHTML.trim()) window.scrollTo(0, window.scrollY+h.getBoundingClientRect().top-90); },80); }
+    try{ await seedRace(r); repaint(); if(raceHeats(r).length){ const m=await autoCallTrack(r); if(m) flash((m.bad?'':'Heats ready. ')+m.text,m.bad); } setTimeout(()=>{ const h=d.querySelector('[data-heats]'); if(h&&h.innerHTML.trim()) window.scrollTo(0, window.scrollY+h.getBoundingClientRect().top-90); },80); }
     catch(e){ flash(e.message,true); await loadAll(); repaint(); } }));
   d.querySelectorAll('[data-raddrelay]').forEach(b=>b.onclick=()=>{
     const f=b.closest('[data-rform]'), runners=[1,2,3,4].map(l=>f.querySelector(`[data-leg="${l}"]`).value);
@@ -476,7 +535,7 @@ function flightHtml(ev,f,fmap,done,cur){
         return `<tr class="${m?.checked_in?'here':''} ${prob?'blocked':''}" data-frow="${a.id}"><td><input type="checkbox" class="big" data-fin ${m?.checked_in?'checked':''} ${prob?'disabled':''}></td>
           <td><b>${esc(a.last_name)}, ${esc(a.first_name)}</b> <span class="text-xs text-gray-500">#${esc(a.comp_number??'')} ${esc(a.team_code)}${sub(a)}</span>${prob?`<div class="err">Can't compete: ${esc(prob)}</div>`:''}</td>
           <td>${s.mark?esc(s.mark):'<span class="text-gray-400">—</span>'}</td><td>${countBadge(a)}</td></tr>`; }).join('')}</tbody></table></div>
-      <div class="mt-3"><button class="btn bg-blue-600 text-white" data-fstep="${f.i}|marks" ${inCount?'':'disabled style="opacity:.5"'}>Done checking in — enter marks for ${inCount} athlete${inCount===1?'':'s'} →</button></div>`;
+      <div class="mt-3"><button class="btn bg-blue-600 text-white" data-checkdone data-fstep="${f.i}|marks" ${inCount?'':'disabled style="opacity:.5"'}>Done checking in — enter marks for ${inCount} athlete${inCount===1?'':'s'} →</button></div>`;
   } else if(!inCount){
     body=`<p class="text-sm text-gray-600">Nobody is checked in yet. <button class="underline text-blue-700" data-fstep="${f.i}|in">Go to Check in</button></p>`;
   } else if(ev.hj){
@@ -499,7 +558,7 @@ function flightHtml(ev,f,fmap,done,cur){
   const tabs=f.ath.length?`<div class="tabbar mb-3" style="width:fit-content"><button class="tab ${step==='in'?'active':''}" data-fstep="${f.i}|in">1. Check in (${inCount}/${f.ath.length})</button><button class="tab ${step==='marks'?'active':''}" data-fstep="${f.i}|marks">2. Enter marks (${inCount})</button></div>`:'';
   return `<details class="race" data-flight="${f.i}" ${(fieldOpen!=null?fieldOpen===f.i:cur&&cur.i===f.i)?'open':''}><summary>${f.evnos.map(n=>`<span class="evno">Ev ${n}</span>`).join('')}<b>${f.i+1}. ${esc(f.label)}</b><span class="text-gray-600">${esc(ev.name)}</span>
       ${isDone?'<span class="pill bg-gray-200 text-gray-700">Done</span>':cur&&cur.i===f.i?'<span class="pill bg-blue-600 text-white">Now</span>':''}<span class="text-xs text-gray-500 ml-auto">${inCount} checked in · ${f.ath.length} on the teams</span></summary>
-    <div class="p-3">${tabs}${body}
+    <div class="p-3">${f.ath.length?callBarHtml(flightInfo(ev,f.groups)):''}${tabs}${body}
       <div class="mt-3 flex gap-2 flex-wrap">${isDone?`<button class="btn-sm border bg-white" data-fundone="${f.i}">Reopen</button>`:`<button class="btn bg-green-700 text-white" data-fdone="${f.i}">Flight done — call the next division</button>`}<button class="btn-sm border bg-white" data-fprint="${f.i}">Print sheet</button></div></div></details>`;
 }
 function hjHeights(ev,f,fmap){
@@ -525,8 +584,10 @@ async function saveField(ev,id,patch){
 function wireField(ev,flights,fmap){
   document.querySelectorAll('details[data-flight]').forEach(d=>{ placeRows(ev,d); d.addEventListener('toggle',()=>{ if(d.open) fieldOpen=+d.dataset.flight; }); });
   const flightOf=el=>flights[+el.closest('[data-flight]').dataset.flight];
-  document.querySelectorAll('[data-fstep]').forEach(b=>b.onclick=()=>{ const [i,step]=b.dataset.fstep.split('|'); setFieldStep(ev,flights[+i],step); fieldOpen=+i; renderField();
-    document.querySelector(`details[data-flight="${i}"]`)?.scrollIntoView({block:'start'}); });
+  flights.filter(f=>f.ath.length).forEach(f=>wireCallBar(flightInfo(ev,f.groups)));
+  document.querySelectorAll('[data-fstep]').forEach(b=>b.onclick=async()=>{ const [i,step]=b.dataset.fstep.split('|'); setFieldStep(ev,flights[+i],step); fieldOpen=+i; renderField();
+    document.querySelector(`details[data-flight="${i}"]`)?.scrollIntoView({block:'start'});
+    if(b.hasAttribute('data-checkdone')){ const m=await autoCallField(ev,flights[+i]); if(m) flash(m.text,m.bad); } });
   // Check in: plain checklist. Saves each tick; the count on the "Enter marks" button updates.
   document.querySelectorAll('[data-fin]').forEach(cb=>cb.onchange=async()=>{ const tr=cb.closest('tr'), id=tr.dataset.frow, f=flightOf(tr);
     if(!cb.checked){ const cur=fieldRows.find(x=>x.event_code===ev.code&&x.registration_id===id); if(cur&&(cur.attempts||[]).length&&!confirm('Un-check this athlete? Their marks stay saved but they are taken out of the event.')){ cb.checked=true; return; } }

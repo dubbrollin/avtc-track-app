@@ -71,6 +71,7 @@
     </div>
   </div>
 </div>
+<div id="stagePop" class="hidden" style="position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:85;width:min(560px,94vw);max-height:60vh;overflow-y:auto"></div>
 <div id="popup" class="hidden" style="position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:80;width:min(560px,94vw)"></div>
 <script>
 const CFG=window.APP_CONFIG, $=id=>document.getElementById(id);
@@ -126,7 +127,7 @@ async function openMeet(){
   $('pick').classList.add('hidden'); $('meetView').classList.remove('hidden');
   $('meetTitle').textContent=meet.name+' · '+meet.meet_date;
   try{ await loadAll(); }catch(e){ $('pane').innerHTML=`<div class="card border-2 border-red-300 text-red-800"><b>Call Room isn't set up on the database yet.</b><div class="text-sm mt-1">${esc(e.message)}. A site admin needs to run <code>supabase/2026-12-01-call-room.sql</code> once.</div></div>`; return; }
-  paintHead(); render(); setInterval(tick,1000); setInterval(async()=>{ if(!document.hidden&&tab!=='sched'&&tab!=='schemes'){ try{ const y=scrollY; await loadAll(); paintHead(); render(); scrollTo(0,y); }catch(e){} } },8000);
+  paintHead(); render(); loadStageCalls(); setInterval(loadStageCalls,5000); setInterval(tick,1000); setInterval(async()=>{ if(!document.hidden&&tab!=='sched'&&tab!=='schemes'){ try{ const y=scrollY; await loadAll(); paintHead(); render(); scrollTo(0,y); }catch(e){} } },8000);
 }
 async function listMeets(){
   $('pick').classList.remove('hidden');
@@ -182,11 +183,33 @@ async function sendAlerts(c){
   if(data?.sent){ const pl=n=>n===1?'':'s'; flash(`Parents alerted: ${data.parents} ${data.parents===1?'family':'families'}, ${data.devices} notification${pl(data.devices)} sent`+(data.parents_without_alerts?` (${data.parents_without_alerts} ${data.parents_without_alerts===1?'has':'have'} app alerts off)`:'')+'.'); try{ alerts=await db(sb.from('meet_call_alerts').select('*').eq('meet_id',MEET_ID)); if(tab==='live') render(); }catch(e){} }
   else if(data?.error) flash('Call marked, but parent alerts failed: '+data.error,true); }
 
+// ---------- Calls from Meet Day Staging ----------
+const LEVELS=['','1st call','2nd call','Final call'];
+let stageCalls=[], stageSeen=new Set(JSON.parse(sessionStorage.getItem('cr_stage_seen')||'[]')), stageWaiting=[];
+const stageText=c=>`${LEVELS[c.level]}: Event ${c.ev_nos.join(' and ')} ${c.title}`;
+async function loadStageCalls(){
+  let rows; try{ rows=await db(sb.from('stage_calls').select('*').eq('meet_id',MEET_ID).order('at',{ascending:false}).limit(30)); }catch(e){ return; }   // quiet until the 2026-12-03 database change is on the server
+  const changed=rows.map(c=>c.id+c.parents).join()!==stageCalls.map(c=>c.id+c.parents).join(); stageCalls=rows;
+  const fresh=rows.filter(c=>!stageSeen.has(c.id)).reverse(); if(fresh.length){ fresh.forEach(c=>stageSeen.add(c.id)); sessionStorage.setItem('cr_stage_seen',JSON.stringify([...stageSeen]));
+    const now=fresh.filter(c=>Date.now()-new Date(c.at).getTime()<3*60000);   // older ones (page opened late) go in the list only
+    if(now.length){ stageWaiting.push(...now); paintStagePop(); beep(); speak(now.map(c=>stageText(c).replace(':','.')).join('. ')); } }
+  if(changed&&tab==='live') paintStageList();
+}
+function paintStagePop(){
+  const el=$('stagePop'); el.classList.toggle('hidden',!stageWaiting.length);
+  el.innerHTML=stageWaiting.length?`<div class="card border-4 border-red-600 bg-white shadow-2xl"><div class="text-xs font-bold text-red-700 uppercase">Call from staging — announce now</div>${stageWaiting.map(c=>`<div class="text-xl font-extrabold my-1">${esc(stageText(c))}</div>`).join('')}<button class="btn bg-green-600 text-white" id="stageOk">OK, announced</button></div>`:'';
+  $('stageOk')&&($('stageOk').onclick=()=>{ stageWaiting=[]; paintStagePop(); });
+}
+function paintStageList(){
+  const el=$('stageList'); if(!el) return;
+  el.innerHTML=stageCalls.length?`<div class="card mb-2"><div class="font-bold text-sm mb-1">Calls from Meet Day Staging</div>${stageCalls.slice(0,8).map(c=>`<div class="call"><span class="tm">${fmtTime(c.at)}</span><div class="flex-1 min-w-[10rem]"><b>${esc(LEVELS[c.level])}</b> · Event ${esc(c.ev_nos.join(' + '))} · ${esc(c.title)}<div class="text-xs text-gray-500">${c.auto?'automatic':'sent'}${c.by_email?' by '+esc(c.by_email):''}${c.alerted_at&&c.parents?` · parents alerted: ${c.parents} (${c.devices} sent)`:''}</div></div></div>`).join('')}</div>`:'';
+}
+
 // ---------- Live Calls ----------
 function render(){ ({live:renderLive,sched:renderSched,schemes:renderSchemes})[tab](); }
 function paintCountdowns(){ const t=nowMs(); document.querySelectorAll('[data-cd]').forEach(el=>{ const at=+el.dataset.cd, d=at-t; el.textContent=d>0?'in '+cdText(d):'due '+cdText(d).replace('-','')+' ago'; el.className='cd '+(d<=0?'text-red-700':d<5*60000?'text-amber-700':'text-gray-600'); }); }
 function renderLive(){
-  if(!sched.length){ $('pane').innerHTML='<div class="card">No events yet. Open the <b>Schedule</b> tab to add events or paste the order of events.</div>'; return; }
+  if(!sched.length){ $('pane').innerHTML='<div id="stageList"></div><div class="card">No timed events yet. Calls sent from Meet Day Staging show here on their own. For countdown calls, open the <b>Schedule</b> tab to add events or paste the order of events.</div>'; paintStageList(); return; }
   const clerks=[...new Set(sched.map(r=>r.clerk).filter(Boolean))].sort();
   let calls=allCalls(); if(filterClerk) calls=calls.filter(c=>c.r.clerk===filterClerk);
   const t=nowMs(), noTime=sched.filter(r=>!r.start_at||!schemeOf(r));
@@ -197,7 +220,7 @@ function renderLive(){
   let body='';
   if(groupBy==='event'){ const by={}; calls.forEach(c=>(by[c.r.id]=by[c.r.id]||[]).push(c)); body=Object.values(by).map(g=>`<div class="mb-3"><div class="font-bold text-sm mb-1">${g[0].r.ev_no?'Event '+esc(g[0].r.ev_no)+' · ':''}${esc(g[0].r.name)} <span class="text-gray-500 font-normal">${fmtTime(g[0].r.start_at)}</span></div>${g.map(row).join('')}</div>`).join(''); }
   else body=calls.map(row).join('');
-  $('pane').innerHTML=`<div class="card mb-2 flex gap-2 flex-wrap items-center text-sm">
+  $('pane').innerHTML=`<div id="stageList"></div><div class="card mb-2 flex gap-2 flex-wrap items-center text-sm">
       <div class="tabbar"><button class="tab ${groupBy==='time'?'active':''}" data-g="time">By call time</button><button class="tab ${groupBy==='event'?'active':''}" data-g="event">By event</button></div>
       <button class="btn-sm border bg-white" id="jumpNow">Jump to now</button>
       ${clerks.length?`<select class="in" id="clerkSel"><option value="">All clerks</option>${clerks.map(c=>`<option ${c===filterClerk?'selected':''}>${esc(c)}</option>`).join('')}</select>`:''}
@@ -211,7 +234,7 @@ function renderLive(){
   $('pane').querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>markCall(find(b.dataset.skip),'skipped'));
   $('pane').querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>markCall(find(b.dataset.undo),'undo'));
   $('jumpNow').onclick=()=>{ const next=[...document.querySelectorAll('.call')].find(el=>!el.classList.contains('done')&&(el.classList.contains('due')||el.classList.contains('soon')||el.querySelector('[data-cd]'))); next&&next.scrollIntoView({block:'center',behavior:'smooth'}); };
-  paintCountdowns(); }
+  paintStageList(); paintCountdowns(); }
 
 // ---------- Schedule ----------
 const saveRow=async(id,patch)=>{ try{ await db(sb.from('meet_schedule').update({...patch,updated_at:new Date().toISOString(),updated_by:user.email}).eq('id',id)); const r=sched.find(x=>x.id===id); Object.assign(r,patch); }catch(e){ flash(e.message,true); } };
