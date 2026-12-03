@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="theme.css?v=b3">
 <script src="theme.js?v=b3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script><script src="shared.js"></script><script src="staging.js?v=3"></script>
+<script src="config.js"></script><script src="shared.js"></script><script src="staging.js?v=4"></script>
 <style>
   .btn{padding:.5rem .9rem;border-radius:.5rem;font-weight:600}
   .btn-sm{padding:.3rem .6rem;border-radius:.4rem;font-weight:600;font-size:.85rem}
@@ -245,13 +245,20 @@ async function autoCallTrack(r){
   const nr=racesFor(n.t).find(x=>x.evnos.includes(n.evno)); if(!nr) return null;
   return sendCall(raceInfo(nr),3,true,raceInfo(r).key);
 }
-// After Done checking in: Final call for the next flight of that field event that has athletes and hasn't started.
-async function autoCallField(ev,f){
-  const done=LS('fdone')||{};
-  const k=S.nextFlight(ev,f.i,(groups,i)=>{ const has=a=>groups.some(g=>g.division===a.division&&g.gender===a.gender);
-    return !board.athletes.some(has)||!!done[ev.code+'|'+i]||fieldRows.some(x=>x.event_code===ev.code&&has(x)&&(x.attempts||[]).length); });
-  if(k==null) return null;
-  return sendCall(flightInfo(ev,ev.flights[k]),3,true,flightInfo(ev,f.groups).key);
+// Field: calls for the next flight of the same event follow the flight now competing. Nothing once that next flight has started itself.
+async function autoCallField(ev,f,level){
+  const done=LS('fdone')||{}, inFlight=groups=>a=>groups.some(g=>g.division===a.division&&g.gender===a.gender);
+  const k=S.nextFlight(ev,f.i,(groups,i)=>!board.athletes.some(inFlight(groups))||!!done[ev.code+'|'+i]);
+  if(k==null||fieldRows.some(x=>x.event_code===ev.code&&inFlight(ev.flights[k])(x)&&(x.attempts||[]).length)) return null;
+  const m=await sendCall(flightInfo(ev,ev.flights[k]),level,true,flightInfo(ev,f.groups).key);
+  if(m) flash(m.text,m.bad); return m;
+}
+// Called after every mark saved: 2nd / Final call for the next flight when this one has got far enough.
+function fieldProgress(ev,f){
+  const ids=new Set(f.ath.map(a=>a.id)), level=S.fieldLevel(fieldRows.filter(x=>x.event_code===ev.code&&x.checked_in&&ids.has(x.registration_id)),!!ev.hj);
+  const sent=LS('fauto')||{}, key=ev.code+'|'+f.i;
+  if(!level||sent[key]>=level) return;
+  autoCallField(ev,f,level).then(m=>{ if(!m||!m.bad){ sent[key]=level; LS('fauto',sent); } });
 }
 
 // ---------- TRACK ----------
@@ -568,7 +575,7 @@ function hjHeights(ev,f,fmap){
   const s=S.HJ_START[f.groups[0].division+'|'+f.groups[0].gender]; if(s&&![...hs].some(h=>h<s)) hs.add(s);   // opening height (V.B.1) unless the judge lowered the bar
   return [...hs].sort((a,b)=>a-b);
 }
-function hjOut(m){ if(!m) return false; let run=0; for(const x of [...(m.attempts||[])].sort((a,b)=>a.h-b.h)){ for(const ch of String(x.r||'')){ if(ch==='X') run++; else if(ch==='O') run=0; } } return run>=3; }
+const hjOut=S.hjOut;
 function placeRows(ev,box){
   const rows=[...box.querySelectorAll('[data-frow]')].map(el=>({el, m:fieldRows.find(x=>x.event_code===ev.code&&x.registration_id===el.dataset.frow)})).filter(x=>x.m&&x.m.checked_in&&x.m.best_value!=null);
   rows.sort((a,b)=>b.m.best_value-a.m.best_value);
@@ -588,7 +595,7 @@ function wireField(ev,flights,fmap){
   flights.filter(f=>f.ath.length).forEach(f=>wireCallBar(flightInfo(ev,f.groups)));
   document.querySelectorAll('[data-fstep]').forEach(b=>b.onclick=async()=>{ const [i,step]=b.dataset.fstep.split('|'); setFieldStep(ev,flights[+i],step); fieldOpen=+i; renderField();
     document.querySelector(`details[data-flight="${i}"]`)?.scrollIntoView({block:'start'});
-    if(b.hasAttribute('data-checkdone')){ const m=await autoCallField(ev,flights[+i]); if(m) flash(m.text,m.bad); } });
+    if(b.hasAttribute('data-checkdone')) await autoCallField(ev,flights[+i],1); });
   // Check in: plain checklist. Saves each tick; the count on the "Enter marks" button updates.
   document.querySelectorAll('[data-fin]').forEach(cb=>cb.onchange=async()=>{ const tr=cb.closest('tr'), id=tr.dataset.frow, f=flightOf(tr);
     if(!cb.checked){ const cur=fieldRows.find(x=>x.event_code===ev.code&&x.registration_id===id); if(cur&&(cur.attempts||[]).length&&!confirm('Un-check this athlete? Their marks stay saved but they are taken out of the event.')){ cb.checked=true; return; } }
@@ -605,7 +612,7 @@ function wireField(ev,flights,fmap){
     if(bad) return flash('Type a mark as feet-inches like 12-04.25 (or F for foul, P for pass).',true);
     while(vals.length&&!vals[vals.length-1]) vals.pop();
     try{ await saveField(ev,row.dataset.frow,{attempts:vals, best_mark:best?best.mm:'', best_value:best?S.inchToM(best.inches):null}); }catch(e){ return flash(e.message,true); }
-    row.querySelector('[data-best]').textContent=best?best.mm:'—'; placeRows(ev,row.closest('[data-flight]'));
+    row.querySelector('[data-best]').textContent=best?best.mm:'—'; placeRows(ev,row.closest('[data-flight]')); fieldProgress(ev,flightOf(row));
   });
   document.querySelectorAll('[data-hj]').forEach(inp=>inp.onchange=async()=>{
     const row=inp.closest('[data-frow]'), v=inp.value.trim().toUpperCase();
@@ -616,11 +623,13 @@ function wireField(ev,flights,fmap){
     try{ await saveField(ev,row.dataset.frow,{attempts:at, best_mark:best?S.feetLabel(best):'', best_value:best?S.inchToM(best):null}); }catch(e){ return flash(e.message,true); }
     row.querySelector('[data-best]').textContent=best?S.feetLabel(best):''; placeRows(ev,row.closest('[data-flight]'));
     if(hjOut({attempts:at})) flash(`${row.querySelector('b').textContent} is out (3 misses in a row).`);
+    fieldProgress(ev,flightOf(row));
   });
   document.querySelectorAll('[data-addh]').forEach(b=>b.onclick=()=>{ const d=b.closest('[data-flight]'), f=flights[+d.dataset.flight], inp=d.querySelector('[data-newh]');
     const p=S.parseFeet(inp.value.trim()||inp.placeholder); if(!p) return flash('Type the bar height like 3-06.',true);
     const all=LS('hj')||{}; (all[ev.code+'|'+f.i]??=[]).push(p.inches); LS('hj',all); fieldOpen=f.i; renderField(); });
-  document.querySelectorAll('[data-fdone]').forEach(b=>b.onclick=()=>{ const all=LS('fdone')||{}; all[ev.code+'|'+b.dataset.fdone]=true; LS('fdone',all); fieldOpen=null; renderField();
+  document.querySelectorAll('[data-fdone]').forEach(b=>b.onclick=()=>{ autoCallField(ev,flights[+b.dataset.fdone],3);   // if the next flight never got its Final call, it goes now
+    const all=LS('fdone')||{}; all[ev.code+'|'+b.dataset.fdone]=true; LS('fdone',all); fieldOpen=null; renderField();
     const nxt=document.querySelector('details[data-flight][open]'); if(nxt) nxt.scrollIntoView({behavior:'smooth'}); });
   document.querySelectorAll('[data-fundone]').forEach(b=>b.onclick=()=>{ const all=LS('fdone')||{}; delete all[ev.code+'|'+b.dataset.fundone]; LS('fdone',all); fieldOpen=+b.dataset.fundone; renderField(); });
   document.querySelectorAll('[data-fprint]').forEach(b=>b.onclick=()=>printFlight(ev,flights[+b.dataset.fprint],fmap));

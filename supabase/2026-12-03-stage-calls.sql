@@ -48,8 +48,8 @@ language sql immutable set search_path to 'public' as $$
   select case when g.n between 1 and 12 and g.good = g.n and ev.name is not null then g.who || ' ' || ev.name end from g, ev
 $$;
 
--- All writes go through here. An automatic call is refused ({sent:false}) when this race / flight already sent its automatic call,
--- or the target already had a Final call, so late arrivals, re-seeding or a second phone never repeat or skip ahead.
+-- All writes go through here. An automatic call is refused ({sent:false}) when this race / flight already sent an automatic call of
+-- that level or higher, or the target already had one, so late arrivals, re-seeding or a second phone never repeat or skip ahead.
 create or replace function public.staging_call(p jsonb) returns jsonb
 language plpgsql security definer set search_path to 'public' as $$
 declare v_meet uuid := (p->>'meet_id')::uuid; v_auto boolean := coalesce((p->>'auto')::boolean,false);
@@ -63,7 +63,7 @@ begin
   end if;
   perform pg_advisory_xact_lock(hashtext('stage_calls:' || v_meet::text));
   if v_auto and exists (select 1 from public.stage_calls c where c.meet_id = v_meet
-       and ((c.auto and c.from_key = p->>'from_key') or (c.ev_nos && v_nos and c.level = 3))) then
+       and c.level >= (p->>'level')::int and ((c.auto and c.from_key = p->>'from_key') or c.ev_nos && v_nos)) then
     return jsonb_build_object('sent', false);
   end if;
   insert into public.stage_calls (meet_id, kind, call_key, from_key, ev_nos, title, level, auto, event_code, is_relay, groups, by_email)

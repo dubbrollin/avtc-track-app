@@ -79,7 +79,18 @@ const nextTrack = (afterEvnos, skip) => {
 };
 const nextFlight = (ev, i, skip) => { for(let k=i+1;k<ev.flights.length;k++) if(!skip(ev.flights[k],k)) return k; return null; };
 
-window.STAGE = { DIVS, DIVSHORT, DIVNUM, gName, TRACK, FIELD, CHART, evNum, codeOf, nameOf, attemptsFor, HJ_START, timeVal, parseFeet, feetLabel, inchToM, flightEvnos, nextTrack, nextFlight };
+// High jump: out after 3 misses in a row, counted across heights.
+const hjOut = m => { if(!m) return false; let run=0; for(const x of [...(m.attempts||[])].sort((a,b)=>a.h-b.h)){ for(const ch of String(x.r||'')){ if(ch==='X') run++; else if(ch==='O') run=0; } } return run>=3; };
+// Which call the NEXT flight is due, from the checked-in athletes of the flight now competing: 0 none, 2 = 2nd call, 3 = Final call.
+// (The 1st call goes out when check-in is done.) Long jump, shot, javelin: their 2nd attempts start = 2nd call, 3rd = Final.
+// High jump: half or fewer of the starters left = 2nd call; one or none left = Final.
+const fieldLevel = (rows, hj) => {
+  if(hj){ if(!rows.some(m=>(m.attempts||[]).some(x=>x.r))) return 0;
+    const left=rows.filter(m=>!hjOut(m)).length; return left<=1 ? 3 : left<=rows.length/2 ? 2 : 0; }
+  const round=Math.max(0,...rows.map(m=>(m.attempts||[]).reduce((n,v,i)=>v?i+1:n,0))); return round>=3 ? 3 : round===2 ? 2 : 0;
+};
+
+window.STAGE = { DIVS, DIVSHORT, DIVNUM, gName, TRACK, FIELD, CHART, evNum, codeOf, nameOf, attemptsFor, HJ_START, timeVal, parseFeet, feetLabel, inchToM, flightEvnos, nextTrack, nextFlight, hjOut, fieldLevel };
 
 // ---------- seeding ----------
 // rows: [{...athlete, seed_value|null}] -> heats [[{...row, lane}]]. Fastest heat first; the fastest heat is filled first (IV.C.3).

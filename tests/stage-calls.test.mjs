@@ -14,3 +14,15 @@ test('nothing after the last race',()=>{ const t=S.TRACK.at(-1); assert.equal(ne
 test('combined race never calls itself',()=>assert.equal(next([96,98]),97));
 test('field order',()=>{ assert.equal(S.nextFlight(LJ,0,no),1); assert.equal(S.nextFlight(LJ,0,()=>true),null); assert.equal(S.nextFlight(LJ,LJ.flights.length-1,no),null); });
 test('field event numbers',()=>assert.deepEqual([...S.flightEvnos(HJ,HJ.flights[0])],[120]));
+const F=(...a)=>({attempts:a});
+const H=(...r)=>({attempts:r.map((x,i)=>({h:36+2*i,r:x}))});
+const lvl=(rows,hj=false)=>S.fieldLevel(rows,hj);
+test('field: nothing in the first round',()=>{ assert.equal(lvl([F(),F()]),0); assert.equal(lvl([F('12-04'),F('F')]),0); });
+test('field: second attempt started is 2nd call, third is Final',()=>{ assert.equal(lvl([F('12-04','P'),F('11-00')]),2); assert.equal(lvl([F('12-04','F','13-00'),F('11-00')]),3); assert.equal(lvl([F('1','2','3','4')]),3); });
+test('field: a blank between attempts still counts the later one',()=>assert.equal(lvl([F('','F')]),2));
+test('high jump: half the starters left is 2nd call',()=>{ assert.equal(lvl([H('O'),H('O'),H('O'),H('O')],true),0); assert.equal(lvl([H('XXX'),H('O'),H('O'),H('O')],true),0); assert.equal(lvl([H('XXX'),H('XXX'),H('O'),H('O')],true),2); });
+test('high jump: 5 starters needs 2 left',()=>{ assert.equal(lvl([H('XXX'),H('XXX'),H('O'),H('O'),H('O')],true),0); assert.equal(lvl([H('XXX'),H('XXX'),H('XXX'),H('O'),H('O')],true),2); });
+test('high jump: one left (or none) is Final',()=>{ assert.equal(lvl([H('XXX'),H('XXX'),H('XXX'),H('O')],true),3); assert.equal(lvl([H('XXX'),H('XXX')],true),3); });
+test('high jump: nobody has jumped yet',()=>assert.equal(lvl([H(),H()],true),0));
+test('high jump: a lone jumper gets Final at the first jump',()=>assert.equal(lvl([H('O')],true),3));
+test('high jump: 3 misses in a row across heights puts a jumper out',()=>{ assert.equal(S.hjOut(H('XO','XX','X')),true); assert.equal(S.hjOut(H('XXO','X')),false); });
