@@ -2,7 +2,7 @@
 // Sends the "your athlete's event is being called" app notification to the parents of every athlete entered in an event.
 // Call Room calls it right after a clerk marks a call Made:   { schedule_id, call_idx }
 // Meet Day Staging calls it right after sending a call:        { stage_call_id }   (anyone who can stage)
-// Only admins, team admins and timers (public.can_upload_results) can trigger it, and each call alerts once
+// Call Room alerts need public.can_upload_results; staging alerts need public.can_stage. Each call alerts once
 // (meet_call_alerts is unique per event + call). Who is entered comes from the registered entries (entries -> registrations).
 // Uses the same notification keys and parent devices as Team Messenger (msg_push_subs), so a parent turns this on in
 // Team Messenger -> My alerts -> app notifications.
@@ -65,10 +65,12 @@ async function stagingCall(url: string, caller: ReturnType<typeof createClient>,
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { data: c } = await admin.from("stage_calls").select("id,title,level,ev_nos,alerted_at").eq("id", id).maybeSingle();
   if (!c) return json({ error: "Call not found." }, 404);
-  const { data: claimed, error: e1 } = await admin.from("stage_calls").update({ alerted_at: new Date().toISOString() }).eq("id", id).is("alerted_at", null).select("id");
-  if (e1 || !claimed?.length) return json({ sent: false, reason: !e1 || (e1 as { code?: string }).code === "23505" ? "already_sent" : e1.message });
+  // look first: a call sent before anyone is entered must not use up this event's one alert
   const { data: targets, error: e2 } = await admin.rpc("stage_call_targets", { p_call: id });
   if (e2) return json({ error: e2.message }, 500);
+  if (!targets?.length) return json({ sent: false, reason: "nobody_to_alert" });
+  const { data: claimed, error: e1 } = await admin.from("stage_calls").update({ alerted_at: new Date().toISOString() }).eq("id", id).is("alerted_at", null).select("id");
+  if (e1 || !claimed?.length) return json({ sent: false, reason: !e1 || (e1 as { code?: string }).code === "23505" ? "already_sent" : e1.message });
   const list = (targets || []) as Target[];
   const { devices, failed, noDevice } = await deliver(admin, list, (t) => ({
     title: `${LEVELS[c.level]}: ${c.title}`,

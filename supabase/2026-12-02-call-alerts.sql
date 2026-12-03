@@ -54,6 +54,7 @@ language sql stable security definer set search_path to 'public' as $$
     from public.meet_schedule s
     join public.entries e on e.meet_event_id = s.meet_event_id
     join public.registrations r on r.id = e.registration_id
+    join public.meets m on m.id = s.meet_id and not coalesce(m.is_practice,false) and m.meet_date = (now() at time zone 'America/Los_Angeles')::date
     where s.id = p_schedule
   ) x
   group by x.em

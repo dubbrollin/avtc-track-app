@@ -219,6 +219,7 @@ function callBarHtml(i){
 }
 function paintCallBar(i){ document.querySelectorAll(`[data-callbar="${CSS.escape(i.key)}"]`).forEach(el=>{ el.outerHTML=callBarHtml(i); }); wireCallBar(i); }
 function wireCallBar(i){ document.querySelectorAll(`[data-callbar="${CSS.escape(i.key)}"] [data-call]`).forEach(b=>b.onclick=async()=>{ const l=+b.dataset.call;
+  b.disabled=true; await loadCalls(); b.disabled=false;   // another phone may have sent it already
   const was=calls.filter(x=>x.call_key===i.key&&x.level===l).slice(-1)[0];
   if(was&&!confirm(`${LEVELS[l]} for ${evText(i)} went out at ${callTime(was.at)}. Send it again?`)) return;
   b.disabled=true; const msg=await sendCall(i,l,false,null); b.disabled=false; if(msg) flash(msg.text,msg.bad); }); }
@@ -227,7 +228,7 @@ async function sendCall(i,level,auto,fromKey){
   const what=`${LEVELS[level]} for ${evText(i)}`; let r;
   try{ r=await rpc('staging_call',{p:{meet_id:MEET_ID,kind:i.kind,call_key:i.key,from_key:fromKey,ev_nos:i.evnos,title:i.title,level,auto,event_code:i.code,is_relay:i.relay,groups:i.groups}}); }
   catch(e){ if(e.net||!navigator.onLine||/failed to fetch|networkerror|load failed|network request failed/i.test(e.message)) return {text:`No signal — the ${what} was NOT sent. Announce it by voice, or tap it again when the signal is back.`,bad:true};
-    if(/staging_call/.test(e.message)) return {text:`Calls aren't set up on the database yet, so the ${what} was not sent.`,bad:true};
+    if(/staging_call/.test(e.message)) return auto?null:{text:`Calls aren't set up on the database yet, so the ${what} was not sent.`,bad:true};
     return {text:`The ${what} was not sent: ${e.message}`,bad:true}; }
   if(!r||!r.sent) return null;
   calls.push({id:r.id,call_key:i.key,level,auto,at:r.at}); paintCallBar(i); alertParents(r.id,what);

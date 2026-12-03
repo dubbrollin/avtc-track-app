@@ -185,14 +185,15 @@ async function sendAlerts(c){
 
 // ---------- Calls from Meet Day Staging ----------
 const LEVELS=['','1st call','2nd call','Final call'];
-let stageCalls=[], stageSeen=new Set(JSON.parse(sessionStorage.getItem('cr_stage_seen')||'[]')), stageWaiting=[];
+let stageFirst=true, stageCalls=[], stageSeen=new Set(JSON.parse(sessionStorage.getItem('cr_stage_seen')||'[]')), stageWaiting=[];
 const stageText=c=>`${LEVELS[c.level]}: Event ${c.ev_nos.join(' and ')} ${c.title}`;
 async function loadStageCalls(){
   let rows; try{ rows=await db(sb.from('stage_calls').select('*').eq('meet_id',MEET_ID).order('at',{ascending:false}).limit(30)); }catch(e){ return; }   // quiet until the 2026-12-03 database change is on the server
   const changed=rows.map(c=>c.id+c.parents).join()!==stageCalls.map(c=>c.id+c.parents).join(); stageCalls=rows;
   const fresh=rows.filter(c=>!stageSeen.has(c.id)).reverse(); if(fresh.length){ fresh.forEach(c=>stageSeen.add(c.id)); sessionStorage.setItem('cr_stage_seen',JSON.stringify([...stageSeen]));
-    const now=fresh.filter(c=>Date.now()-new Date(c.at).getTime()<3*60000);   // older ones (page opened late) go in the list only
+    const now=stageFirst?fresh.filter(c=>Date.now()-new Date(c.at).getTime()<10*60000):fresh;   // page opened late: old ones go in the list only. After that every new call pops, whatever this device's clock says
     if(now.length){ stageWaiting.push(...now); paintStagePop(); beep(); speak(now.map(c=>stageText(c).replace(':','.')).join('. ')); } }
+  stageFirst=false;
   if(changed&&tab==='live') paintStageList();
 }
 function paintStagePop(){
