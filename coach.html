@@ -550,7 +550,7 @@ async function showVusCoach(v,alsoTeamCoach){
   const vcVisible=k=>k==='hs'?true:k==='xc'?vusMySports.includes('Cross Country'):vusMySquads.includes(k);
   document.querySelectorAll('[data-vcsub]').forEach(b=>b.classList.toggle('hidden',!vcVisible(b.dataset.vcsub)));
   const sq=vusMySquads.map(s=>s==='postseason'?'Postseason team':'Developmental').concat(vusMySports.includes('Cross Country')?['Cross Country']:[]).join(' + ');
-  $('vusCoachWho').textContent='— '+[v.first_name,v.last_name].filter(Boolean).join(' ')+' · '+sq+' · '+vusRoleLabel(v)+(isAdm?' · Valley United admin':'');
+  $('vusCoachWho').textContent=[v.first_name,v.last_name].filter(Boolean).join(' ')+' · '+sq+' · '+vusRoleLabel(v)+(isAdm?' · Valley United admin':'');
   const st=bgStatus(v);
   $('vusBgLine').innerHTML=`Your background-check status: <span class="pill ${st.cls}">${st.label}</span>`+(/current/.test(st.label)?'':window.bgCheckLinkHtml('Your background check isn\'t current for this season.'));
   const sEl=$('vusCoachSeason'); if(!sEl.value) sEl.value=CFG.SEASON_YEAR;
