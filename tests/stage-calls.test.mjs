@@ -26,3 +26,8 @@ test('high jump: one left (or none) is Final',()=>{ assert.equal(lvl([H('XXX'),H
 test('high jump: nobody has jumped yet',()=>assert.equal(lvl([H(),H()],true),0));
 test('high jump: a lone jumper gets Final at the first jump',()=>assert.equal(lvl([H('O')],true),3));
 test('high jump: 3 misses in a row across heights puts a jumper out',()=>{ assert.equal(S.hjOut(H('XO','XX','X')),true); assert.equal(S.hjOut(H('XXO','X')),false); });
+const heats=(...st)=>st.map((status,i)=>({heat_no:i+1,status}));
+const tl=(...st)=>S.trackLevel(heats(...st));
+test('track: 4 heats: heat 2 sent is 2nd call, last heat sent is Final',()=>{ assert.equal(tl('draft','draft','draft','draft'),0); assert.equal(tl('sent','draft','draft','draft'),0); assert.equal(tl('sent','sent','draft','draft'),2); assert.equal(tl('run','sent','sent','draft'),2); assert.equal(tl('run','run','sent','sent'),3); });
+test('track: 2 heats: first sent is 2nd call, both is Final',()=>{ assert.equal(tl('sent','draft'),2); assert.equal(tl('sent','sent'),3); });
+test('track: 1 heat sent is Final; no heats is nothing',()=>{ assert.equal(tl('sent'),3); assert.equal(tl(),0); });

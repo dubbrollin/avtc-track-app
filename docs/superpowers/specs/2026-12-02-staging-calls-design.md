@@ -8,7 +8,8 @@ so the clerking table and announcer hear calls without anyone running a second s
 
 ## Goals
 - 1st call / 2nd call / Final call buttons on every track race and field flight; they call only that race or flight.
-- Seed heats on Ev 96 also sends the Final call for Ev 97 (the next event number in run order), not the whole next age group.
+- Track calls go to the next event number in run order (Ev 96 calls Ev 97). Changed by Riley after the first build: Seed heats = 1st call; heat 2 sent to Meet Manager = 2nd call; last heat sent = Final call.
+- Every call stays on the Call Room's announcer list until the announcer ticks it off.
 - Field events call the next flight in that event's order (changed by Riley later on 2026-12-02): "Done checking in" = 1st call; when 2nd attempts start = 2nd call; when 3rd attempts start = Final call. High jump: 1st call at check-in, 2nd call when the field is down to half of the starters, Final call at one jumper left.
 - Every call shows on the Call Room with pop-up, chime and voice, with time and sender.
 - An automatic call never repeats (late arrivals, re-seeding, a second phone).

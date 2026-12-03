@@ -22,7 +22,9 @@ create table if not exists public.stage_calls (
   alerted_at  timestamptz,                    -- set once when parents are alerted
   parents     int not null default 0,
   devices     int not null default 0,
-  failed      int not null default 0
+  failed      int not null default 0,
+  announced_at timestamptz,                   -- the announcer has read it out
+  announced_by text
 );
 create index if not exists stage_calls_meet on public.stage_calls(meet_id, at desc);
 -- parents are alerted once per event, divisions and call level, even if the button is tapped again
@@ -74,6 +76,18 @@ begin
 end $$;
 revoke all on function public.staging_call(jsonb) from public, anon;
 grant execute on function public.staging_call(jsonb) to authenticated;
+
+-- The announcer ticks a call off the list (or puts it back).
+create or replace function public.staging_call_announced(p_ids uuid[], p_done boolean default true) returns void
+language plpgsql security definer set search_path to 'public' as $$
+begin
+  perform public.stage_guard();
+  update public.stage_calls set announced_at = case when p_done then now() end,
+         announced_by = case when p_done then lower(coalesce(auth.jwt()->>'email','')) end
+   where id = any(p_ids) and (announced_at is null) = p_done;
+end $$;
+revoke all on function public.staging_call_announced(uuid[],boolean) from public, anon;
+grant execute on function public.staging_call_announced(uuid[],boolean) to authenticated;
 
 -- Who to alert for one call: parents of athletes entered in the called events (called only by call-notify, with the service key).
 -- Nobody for a practice meet, or any meet that isn't today (Pacific): testing or looking at an old meet must never reach parents.

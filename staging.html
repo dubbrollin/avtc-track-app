@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="theme.css?v=b3">
 <script src="theme.js?v=b3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script><script src="shared.js"></script><script src="staging.js?v=4"></script>
+<script src="config.js"></script><script src="shared.js"></script><script src="staging.js?v=5"></script>
 <style>
   .btn{padding:.5rem .9rem;border-radius:.5rem;font-weight:600}
   .btn-sm{padding:.3rem .6rem;border-radius:.4rem;font-weight:600;font-size:.85rem}
@@ -237,13 +237,13 @@ async function sendCall(i,level,auto,fromKey){
 // Parent notifications, when the call-alerts change is on the server. Quiet otherwise: the call itself has already gone out.
 async function alertParents(id,what){ try{ const {data}=await sb.functions.invoke('call-notify',{body:{stage_call_id:id}});
   if(data?.sent&&data.devices) flash(`📣 ${what} sent. Parents alerted: ${data.parents} ${data.parents===1?'family':'families'}.`); }catch(e){} }
-// After Seed heats: Final call for the next race in the running order that has athletes and isn't in heats yet.
-async function autoCallTrack(r){
-  const n=S.nextTrack(r.evnos,(t,g)=>!board.athletes.some(a=>a.division===g.division&&a.gender===g.gender)
-    ||heats.some(h=>h.race_key.startsWith(t.key+'|')&&h.groups.some(x=>x.division===g.division&&x.gender===g.gender)));
-  if(!n) return null;
+// Track: calls for the next race in the running order follow this race's heats (1st at Seed heats, then trackLevel).
+// Nothing once that next race is in heats itself.
+async function autoCallTrack(r,level){
+  const n=S.nextTrack(r.evnos,(t,g)=>!board.athletes.some(a=>a.division===g.division&&a.gender===g.gender));
+  if(!n||heats.some(h=>h.race_key.startsWith(n.t.key+'|')&&h.groups.some(x=>x.division===n.g.division&&x.gender===n.g.gender))) return null;
   const nr=racesFor(n.t).find(x=>x.evnos.includes(n.evno)); if(!nr) return null;
-  return sendCall(raceInfo(nr),3,true,raceInfo(r).key);
+  return sendCall(raceInfo(nr),level,true,raceInfo(r).key);
 }
 // Field: calls for the next flight of the same event follow the flight now competing. Nothing once that next flight has started itself.
 async function autoCallField(ev,f,level){
@@ -400,7 +400,7 @@ function wireBody(r,d){
   d.querySelector('[data-allhere]')?.addEventListener('click',()=>tick(true));
   d.querySelector('[data-nonehere]')?.addEventListener('click',()=>tick(false));
   d.querySelectorAll('[data-seed]').forEach(b=>b.addEventListener('click',async()=>{ b.disabled=true;
-    try{ await seedRace(r); repaint(); if(raceHeats(r).length){ const m=await autoCallTrack(r); if(m) flash((m.bad?'':'Heats ready. ')+m.text,m.bad); } setTimeout(()=>{ const h=d.querySelector('[data-heats]'); if(h&&h.innerHTML.trim()) window.scrollTo(0, window.scrollY+h.getBoundingClientRect().top-90); },80); }
+    try{ await seedRace(r); repaint(); if(raceHeats(r).length){ const m=await autoCallTrack(r,1); if(m) flash((m.bad?'':'Heats ready. ')+m.text,m.bad); } setTimeout(()=>{ const h=d.querySelector('[data-heats]'); if(h&&h.innerHTML.trim()) window.scrollTo(0, window.scrollY+h.getBoundingClientRect().top-90); },80); }
     catch(e){ flash(e.message,true); await loadAll(); repaint(); } }));
   d.querySelectorAll('[data-raddrelay]').forEach(b=>b.onclick=()=>{
     const f=b.closest('[data-rform]'), runners=[1,2,3,4].map(l=>f.querySelector(`[data-leg="${l}"]`).value);
@@ -418,7 +418,7 @@ function wireBody(r,d){
     all[r.key].splice(+b.dataset.relaydel,1); LS('relays',all); repaint();
   });
   d.querySelectorAll('[data-status]').forEach(b=>b.onclick=async()=>{ const [id,st]=b.dataset.status.split('|');
-    try{ await rpc('staging_set_status',{p_heat:id,p_status:st}); const h=heats.find(x=>x.id===id); h.status=st; if(st==='sent') flash(`Heat ${h.heat_no} sent — the Meet Manager table will see it.`); repaint(); }catch(e){ flash(e.message,true); } });
+    try{ await rpc('staging_set_status',{p_heat:id,p_status:st}); const h=heats.find(x=>x.id===id); h.status=st; if(st==='sent') flash(`Heat ${h.heat_no} sent — the Meet Manager table will see it.`); repaint(); if(st==='sent'){ const lv=S.trackLevel(raceHeats(r)); if(lv){ const m=await autoCallTrack(r,lv); if(m) flash(m.text,m.bad); } } }catch(e){ flash(e.message,true); } });
   d.querySelectorAll('[data-delheat]').forEach(b=>b.onclick=async()=>{ const h=heats.find(x=>x.id===b.dataset.delheat);
     if(!confirm(`Delete heat ${h.heat_no}? Its athletes stay ticked so you can seed again.${h.status==='sent'?' Meet Manager already has it — the laptop will be told to scratch them.':''}`)) return;
     try{ await rpc('staging_delete_heat',{p_heat:h.id}); await loadAll(); repaint(); }catch(e){ flash(e.message,true); } });

@@ -90,7 +90,12 @@ const fieldLevel = (rows, hj) => {
   const round=Math.max(0,...rows.map(m=>(m.attempts||[]).reduce((n,v,i)=>v?i+1:n,0))); return round>=3 ? 3 : round===2 ? 2 : 0;
 };
 
-window.STAGE = { DIVS, DIVSHORT, DIVNUM, gName, TRACK, FIELD, CHART, evNum, codeOf, nameOf, attemptsFor, HJ_START, timeVal, parseFeet, feetLabel, inchToM, flightEvnos, nextTrack, nextFlight, hjOut, fieldLevel };
+// Which call the NEXT race is due as this race's heats go to Meet Manager (the 1st call goes out at Seed heats):
+// 2 = 2nd call (heat 2 sent; with only 2 heats, the first one), 3 = Final call (every heat sent).
+const trackLevel = heats => { const n=heats.length, sent=heats.filter(h=>h.status!=='draft').length;
+  return !sent ? 0 : sent===n ? 3 : sent>=Math.min(2,n-1) ? 2 : 0; };
+
+window.STAGE = { DIVS, DIVSHORT, DIVNUM, gName, TRACK, FIELD, CHART, evNum, codeOf, nameOf, attemptsFor, HJ_START, timeVal, parseFeet, feetLabel, inchToM, flightEvnos, nextTrack, nextFlight, hjOut, fieldLevel, trackLevel };
 
 // ---------- seeding ----------
 // rows: [{...athlete, seed_value|null}] -> heats [[{...row, lane}]]. Fastest heat first; the fastest heat is filled first (IV.C.3).

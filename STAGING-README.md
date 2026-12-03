@@ -88,8 +88,8 @@ Files: `staging.html`, `staging.js`, `supabase/2026-11-26-meet-day-staging.sql`.
 
 ## Calls to the Call Room
 - Every race (when open) and every field flight has 1st call, 2nd call and Final call buttons for that event only.
-- First seeding of an event sends the Final call for the next event in running order (Ev 96 sends Ev 97). Field calls go to the next flight of that event: "Done checking in" = 1st call; first 2nd-attempt mark = 2nd call; first 3rd-attempt mark = Final. High jump: half or fewer of the starters left = 2nd call, one left = Final. "Flight done" sends the Final call if it never went.
+- Track calls go to the next event in running order: Seed heats = 1st call (Ev 96 calls Ev 97); heat 2 sent to Meet Manager = 2nd call (2 heats: the first one); last heat sent = Final call. Field calls go to the next flight of that event: "Done checking in" = 1st call; first 2nd-attempt mark = 2nd call; first 3rd-attempt mark = Final. High jump: half or fewer of the starters left = 2nd call, one left = Final. "Flight done" sends the Final call if it never went.
 - Skipped: divisions with nobody on the meet's teams, races already in heats, flights marked done or already marking. Automatic calls never repeat.
-- The Call Room (calls.html) checks every 5 seconds and pops up each new call with chime and voice. Keep it open on the announcer's device.
+- The Call Room (calls.html) has the announcer list: every call waits there until tapped Announced. It checks every 5 seconds and pops up each new call with chime and voice. Keep it open on the announcer's device.
 - Database: supabase/2026-12-03-stage-calls.sql. Parent alerts use the call-notify function and reach parents of athletes entered in the called event.
 - Order logic tests: node --test tests/*.test.mjs

@@ -183,27 +183,36 @@ async function sendAlerts(c){
   if(data?.sent){ const pl=n=>n===1?'':'s'; flash(`Parents alerted: ${data.parents} ${data.parents===1?'family':'families'}, ${data.devices} notification${pl(data.devices)} sent`+(data.parents_without_alerts?` (${data.parents_without_alerts} ${data.parents_without_alerts===1?'has':'have'} app alerts off)`:'')+'.'); try{ alerts=await db(sb.from('meet_call_alerts').select('*').eq('meet_id',MEET_ID)); if(tab==='live') render(); }catch(e){} }
   else if(data?.error) flash('Call marked, but parent alerts failed: '+data.error,true); }
 
-// ---------- Calls from Meet Day Staging ----------
+// ---------- Calls from Meet Day Staging (the announcer list) ----------
 const LEVELS=['','1st call','2nd call','Final call'];
-let stageFirst=true, stageCalls=[], stageSeen=new Set(JSON.parse(sessionStorage.getItem('cr_stage_seen')||'[]')), stageWaiting=[];
+let stageDoneOpen=false, stageFirst=true, stageCalls=[], stageSeen=new Set(JSON.parse(sessionStorage.getItem('cr_stage_seen')||'[]')), stageWaiting=[];
 const stageText=c=>`${LEVELS[c.level]}: Event ${c.ev_nos.join(' and ')} ${c.title}`;
 async function loadStageCalls(){
-  let rows; try{ rows=await db(sb.from('stage_calls').select('*').eq('meet_id',MEET_ID).order('at',{ascending:false}).limit(30)); }catch(e){ return; }   // quiet until the 2026-12-03 database change is on the server
-  const changed=rows.map(c=>c.id+c.parents).join()!==stageCalls.map(c=>c.id+c.parents).join(); stageCalls=rows;
+  let rows; try{ rows=await db(sb.from('stage_calls').select('*').eq('meet_id',MEET_ID).order('at',{ascending:false}).limit(200)); }catch(e){ return; }   // quiet until the 2026-12-03 database change is on the server
+  const sig=l=>l.map(c=>c.id+c.parents+c.announced_at).join(), changed=sig(rows)!==sig(stageCalls); stageCalls=rows;
   const fresh=rows.filter(c=>!stageSeen.has(c.id)).reverse(); if(fresh.length){ fresh.forEach(c=>stageSeen.add(c.id)); sessionStorage.setItem('cr_stage_seen',JSON.stringify([...stageSeen]));
-    const now=stageFirst?fresh.filter(c=>Date.now()-new Date(c.at).getTime()<10*60000):fresh;   // page opened late: old ones go in the list only. After that every new call pops, whatever this device's clock says
-    if(now.length){ stageWaiting.push(...now); paintStagePop(); beep(); speak(now.map(c=>stageText(c).replace(':','.')).join('. ')); } }
+    const now=(stageFirst?fresh.filter(c=>Date.now()-new Date(c.at).getTime()<10*60000):fresh).filter(c=>!c.announced_at);   // page opened late: old ones go in the list only. After that every new call pops, whatever this device's clock says
+    if(now.length){ stageWaiting.push(...now); beep(); speak(now.map(c=>stageText(c).replace(':','.')).join('. ')); } }
   stageFirst=false;
-  if(changed&&tab==='live') paintStageList();
+  if(changed){ stageWaiting=stageWaiting.filter(w=>rows.some(c=>c.id===w.id&&!c.announced_at)); paintStagePop(); if(tab==='live') paintStageList(); }   // ticked off on another device = gone here too
 }
+async function markAnnounced(ids,done){ try{ await db(sb.rpc('staging_call_announced',{p_ids:ids,p_done:done})); await loadStageCalls(); }catch(e){ flash('Could not save that: '+e.message,true); } }
 function paintStagePop(){
   const el=$('stagePop'); el.classList.toggle('hidden',!stageWaiting.length);
-  el.innerHTML=stageWaiting.length?`<div class="card border-4 border-red-600 bg-white shadow-2xl"><div class="text-xs font-bold text-red-700 uppercase">Call from staging — announce now</div>${stageWaiting.map(c=>`<div class="text-xl font-extrabold my-1">${esc(stageText(c))}</div>`).join('')}<button class="btn bg-green-600 text-white" id="stageOk">OK, announced</button></div>`:'';
-  $('stageOk')&&($('stageOk').onclick=()=>{ stageWaiting=[]; paintStagePop(); });
+  el.innerHTML=stageWaiting.length?`<div class="card border-4 border-red-600 bg-white shadow-2xl"><div class="text-xs font-bold text-red-700 uppercase">New call — announce now</div>${stageWaiting.map(c=>`<div class="text-xl font-extrabold my-1">${esc(stageText(c))}</div>`).join('')}<div class="flex gap-2"><button class="btn bg-green-600 text-white" id="stageOk">Announced</button><button class="btn border bg-white" id="stageLater">Later (stays on the list)</button></div></div>`:'';
+  $('stageOk')&&($('stageOk').onclick=()=>{ const ids=stageWaiting.map(c=>c.id); stageWaiting=[]; paintStagePop(); markAnnounced(ids,true); });
+  $('stageLater')&&($('stageLater').onclick=()=>{ stageWaiting=[]; paintStagePop(); });
 }
+// The announcer's list: everything still to be read over the loudspeaker, oldest first, then what has been read.
 function paintStageList(){
   const el=$('stageList'); if(!el) return;
-  el.innerHTML=stageCalls.length?`<div class="card mb-2"><div class="font-bold text-sm mb-1">Calls from Meet Day Staging</div>${stageCalls.slice(0,8).map(c=>`<div class="call"><span class="tm">${fmtTime(c.at)}</span><div class="flex-1 min-w-[10rem]"><b>${esc(LEVELS[c.level])}</b> · Event ${esc(c.ev_nos.join(' + '))} · ${esc(c.title)}<div class="text-xs text-gray-500">${c.auto?'automatic':'sent'}${c.by_email?' by '+esc(c.by_email):''}${c.alerted_at&&c.parents?` · parents alerted: ${c.parents} (${c.devices} sent)`:''}</div></div></div>`).join('')}</div>`:'';
+  const todo=stageCalls.filter(c=>!c.announced_at).reverse(), done=stageCalls.filter(c=>c.announced_at).sort((a,b)=>b.announced_at.localeCompare(a.announced_at));
+  const row=c=>`<div class="call ${c.announced_at?'done':'due'}"><span class="tm">${fmtTime(c.at)}</span><div class="flex-1 min-w-[10rem]"><b class="${c.announced_at?'':'text-lg'}">${esc(LEVELS[c.level])} · Event ${esc(c.ev_nos.join(' + '))} · ${esc(c.title)}</b><div class="text-xs text-gray-500">${c.auto?'automatic':'sent'}${c.by_email?' by '+esc(c.by_email):''}${c.announced_at?` · announced ${fmtTime(c.announced_at)}`:''}${c.alerted_at&&c.parents?` · parents alerted: ${c.parents} (${c.devices} sent)`:''}</div></div>
+    <button class="${c.announced_at?'btn-sm border bg-white':'btn bg-green-600 text-white'}" data-ann="${c.id}" data-done="${c.announced_at?'0':'1'}">${c.announced_at?'Undo':'Announced'}</button></div>`;
+  el.innerHTML=stageCalls.length?`<div class="card mb-2"><div class="font-bold mb-1">Announcer list — ${todo.length} to announce</div>${todo.map(row).join('')||'<div class="text-sm text-green-700">All caught up.</div>'}
+    ${done.length?`<details class="mt-2" ${stageDoneOpen?'open':''} id="stageDone"><summary class="text-sm text-gray-600 cursor-pointer">Announced (${done.length})</summary><div class="mt-1">${done.slice(0,30).map(row).join('')}</div></details>`:''}</div>`:'';
+  el.querySelectorAll('[data-ann]').forEach(b=>b.onclick=()=>{ b.disabled=true; markAnnounced([b.dataset.ann],b.dataset.done==='1'); });
+  $('stageDone')&&($('stageDone').ontoggle=e=>stageDoneOpen=e.target.open);
 }
 
 // ---------- Live Calls ----------
