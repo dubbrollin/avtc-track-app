@@ -69,7 +69,17 @@ function parseFeet(s){
 const feetLabel = inches => { const ft=Math.floor(inches/12), i=inches-ft*12; return `${ft}-${String(Math.floor(i)).padStart(2,'0')}${i%1?'.'+String(Math.round((i%1)*100)).padStart(2,'0'):''}`; };
 const inchToM = i => +(i*0.0254).toFixed(3);
 
-window.STAGE = { DIVS, DIVSHORT, DIVNUM, gName, TRACK, FIELD, CHART, evNum, codeOf, nameOf, attemptsFor, HJ_START, timeVal, parseFeet, feetLabel, inchToM };
+// ---------- calls: what comes next in the running order ----------
+const flightEvnos = (ev,groups) => groups.map(g=>ev.base+2*DIVS.indexOf(g.division)+(g.gender==='Boy'?1:0));
+const ORDER = TRACK.flatMap(t=>t.groups.map(g=>({t,g,evno:evNum(t,g)})));
+// The first race after the earliest of afterEvnos (a combined race holds several) that isn't one of them and isn't skipped.
+const nextTrack = (afterEvnos, skip) => {
+  const at = ORDER.findIndex(x=>afterEvnos.includes(x.evno)); if(at<0) return null;
+  return ORDER.slice(at+1).find(x=>!afterEvnos.includes(x.evno)&&!skip(x.t,x.g,x.evno)) || null;
+};
+const nextFlight = (ev, i, skip) => { for(let k=i+1;k<ev.flights.length;k++) if(!skip(ev.flights[k],k)) return k; return null; };
+
+window.STAGE = { DIVS, DIVSHORT, DIVNUM, gName, TRACK, FIELD, CHART, evNum, codeOf, nameOf, attemptsFor, HJ_START, timeVal, parseFeet, feetLabel, inchToM, flightEvnos, nextTrack, nextFlight };
 
 // ---------- seeding ----------
 // rows: [{...athlete, seed_value|null}] -> heats [[{...row, lane}]]. Fastest heat first; the fastest heat is filled first (IV.C.3).

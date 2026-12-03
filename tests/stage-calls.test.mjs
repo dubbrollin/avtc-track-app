@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const ctx={window:{}}; vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(new URL('../staging.js',import.meta.url),'utf8'),ctx);
+const S=ctx.window.STAGE, no=()=>false;
+const next=(after,skip=no)=>S.nextTrack(after,skip)?.evno??null;
+const LJ=S.FIELD.find(f=>f.code==='LJ'), HJ=S.FIELD.find(f=>f.code==='HJ');
+test('seeding Ev 96 calls Ev 97 only',()=>{ assert.equal(next([96]),97); assert.equal(next([97]),98); });
+test('skipped events are passed over',()=>assert.equal(next([96],(t,g,n)=>n===97),98));
+test('end of one event rolls into the next in run order',()=>{ const h=S.TRACK[1]; assert.equal(next([S.evNum(h,h.groups.at(-1))]),26); });
+test('nothing after the last race',()=>{ const t=S.TRACK.at(-1); assert.equal(next([S.evNum(t,t.groups.at(-1))]),null); });
+test('combined race never calls itself',()=>assert.equal(next([96,98]),97));
+test('field order',()=>{ assert.equal(S.nextFlight(LJ,0,no),1); assert.equal(S.nextFlight(LJ,0,()=>true),null); assert.equal(S.nextFlight(LJ,LJ.flights.length-1,no),null); });
+test('field event numbers',()=>assert.deepEqual([...S.flightEvnos(HJ,HJ.flights[0])],[120]));
