@@ -138,8 +138,13 @@ const teamName=c=>((window.VYC_TEAMS||[]).find(t=>t.code===c)||{}).name||c;
 const LS=(k,v)=>{ const key='stg_'+(board?.meet?.id||MEET_ID)+'_'+k; if(v===undefined){ try{ return JSON.parse(localStorage.getItem(key)||'null'); }catch(e){ return null; } } localStorage.setItem(key,JSON.stringify(v)); };
 const flash=(t,bad)=>{ $('msg').innerHTML=`<div class="card ${bad?'border-2 border-red-400 bg-red-50 text-red-800':'border-2 border-green-400 bg-green-50 text-green-800'} text-sm mb-2">${esc(t)}</div>`; clearTimeout(window.__fl); window.__fl=setTimeout(()=>$('msg').innerHTML='',bad?12000:3500); };
 const isNet=(m,st)=>!navigator.onLine||st===0||(st>=502&&st<=504)||/failed to fetch|networkerror|load failed|network request failed|abort|timed? ?out/i.test(String(m||''));
+// How long to wait before treating a request as "no signal". A save gives up quickly (it is then kept on the phone). Reading a
+// meet can be big, so it waits longer, much longer when this phone has no saved copy to fall back on. Calls are never retried
+// by themselves, so they wait too.
+const waitFor=fn=>/^staging_(save_|set_|delete_)/.test(fn)?20000:/^staging_(board|heats|field)$/.test(fn)?(localStorage.getItem('stg_'+MEET_ID+'_board')?40000:150000):60000;
+const timed=(q,ms)=>(q.abortSignal&&window.AbortSignal&&AbortSignal.timeout)?q.abortSignal(AbortSignal.timeout(ms)):q;
 const rpc=async(fn,args)=>{ let res;
-  try{ const q=sb.rpc(fn,args); res=await ((q.abortSignal&&window.AbortSignal&&AbortSignal.timeout)?q.abortSignal(AbortSignal.timeout(20000)):q); }
+  try{ res=await timed(sb.rpc(fn,args),waitFor(fn)); }
   catch(e){ const x=new Error('No connection'); x.net=true; throw x; }
   const {data,error,status}=res;
   if(error){ const x=new Error(error.message); x.net=isNet(error.message,status); x.auth=status===401||/jwt|only admins, timers and data entry/i.test(error.message); throw x; }
@@ -152,7 +157,7 @@ const rpc=async(fn,args)=>{ let res;
 // heat / field row looked like before it; if the server's copy is something else by now, the upload stops and asks which to keep.
 // A change the database refuses (e.g. over the event limit) is listed. If the person's spot was taken or their sign-in ended,
 // their changes are held, never dropped.
-let netOnline=true, syncing=false, conflict=null, needSignIn=false, hold='';
+let netOnline=true, syncing=false, sendingId=null, conflict=null, needSignIn=false, hold='';
 const OB=()=>LS('outbox')||[], setOB=q=>LS('outbox',q);
 const me=()=>String(user?.email||'').toLowerCase();
 const MQ=()=>OB().filter(o=>o.by===me());               // my waiting changes
@@ -185,14 +190,17 @@ function describe(o){
   const h=findHeat(heats,o)||{}; return `${o.p?.event_name||o.name||h.event_name||'Race'} ${raceLabel(opRace(o))}, heat ${opNo(o)}`;
 }
 function addLocalEntries(regs,code,isRelay){ (board.entries??=[]); regs.forEach(reg=>{ if(reg&&!board.entries.some(e=>e.reg===reg&&e.event_code===code&&!!e.is_relay===isRelay)) board.entries.push({reg,event_code:code,is_relay:isRelay,entered_by:'staging:offline'}); }); }
+// Entries staging made for athletes who are no longer ticked in / in a heat stop counting against their event limit.
+function dropEntries(code,isRelay,keep){ board.entries=(board.entries||[]).filter(e=>!(e.event_code===code&&!!e.is_relay===isRelay&&String(e.entered_by||'').startsWith('staging:')&&!keep(e.reg))); }
+function syncHeatEntries(code,isRelay){ const in_=new Set(heats.filter(h=>h.event_code===code&&!!h.is_relay===isRelay).flatMap(h=>(h.lanes||[]).flatMap(l=>l.runners||[l.registration_id]))); dropEntries(code,isRelay,r=>in_.has(r)); }
 function applyLocal(o){
   if(o.t==='lanes'){ board.meet.lanes=o.n; return; }
   if(o.t==='field'){ const p=o.p, i=fieldRows.findIndex(x=>x.event_code===p.event_code&&x.registration_id===p.registration_id);
     const row={...(i>=0?fieldRows[i]:{}), event_code:p.event_code, registration_id:p.registration_id, checked_in:p.checked_in, attempts:p.attempts, best_mark:p.best_mark||null, best_value:p.best_value===''?null:p.best_value};
     if(i>=0) fieldRows[i]=row; else fieldRows.push(row);
-    if(p.checked_in) addLocalEntries([p.registration_id],p.event_code,false); return; }
+    if(p.checked_in) addLocalEntries([p.registration_id],p.event_code,false); else dropEntries(p.event_code,false,r=>r!==p.registration_id); return; }
   const i=heats.findIndex(h=>h.race_key===opRace(o)&&h.heat_no===opNo(o));
-  if(o.t==='del'){ if(i>=0) heats.splice(i,1); return; }
+  if(o.t==='del'){ if(i>=0){ const [gone]=heats.splice(i,1); syncHeatEntries(gone.event_code,!!gone.is_relay); } return; }
   if(o.t==='status'){ if(i>=0) heats[i]={...heats[i],status:o.status}; return; }
   const p=o.p, old=i>=0?heats[i]:null;
   const lanes=p.lanes.map(l=>({...l, exported_at:((old?.lanes)||[]).find(x=>(l.registration_id&&x.registration_id===l.registration_id)||(l.relay_letter&&x.relay_letter===l.relay_letter&&x.team_code===l.team_code))?.exported_at||null}));
@@ -200,20 +208,22 @@ function applyLocal(o){
            is_relay:!!p.is_relay, groups:p.groups, heat_no:p.heat_no, lanes_total:p.lanes_total, status:p.status, lanes};
   if(i>=0) heats[i]=h; else heats.push(h);
   addLocalEntries(lanes.flatMap(l=>l.runners||[l.registration_id]),p.event_code,!!p.is_relay);
+  syncHeatEntries(p.event_code,!!p.is_relay);
 }
 async function runOp(o,srv){
   if(o.t==='save') return rpc('staging_save_heat',{p:o.p});
   if(o.t==='field') return rpc('staging_save_field',{p:o.p});
   if(o.t==='lanes') return rpc('staging_set_lanes',{p_meet:MEET_ID,p_lanes:o.n});
-  const id=srv?findHeat(srv,o)?.id:(o.id&&!String(o.id).startsWith('local-')?o.id:null);
-  if(!id) return null;                       // that heat is already gone
+  let id=!srv&&o.id&&!String(o.id).startsWith('local-')?o.id:null;
+  if(!id) id=findHeat(srv||await rpc('staging_heats',{p_meet:MEET_ID}),o)?.id;    // a heat made on this phone: look up its real id
+  if(!id){ if(o.t==='del') return null; throw new Error('That heat is no longer there.'); }
   if(o.t==='del') return rpc('staging_delete_heat',{p_heat:id});
   if(o.t==='status') return rpc('staging_set_status',{p_heat:id,p_status:o.status});
 }
 function queueOp(o){
   o.key=opKey(o); o.before=snapNow(o); o.by=me(); o.byName=vol?.name||user?.email||''; o.name=findHeat(heats,o.t==='field'||o.t==='lanes'?{race_key:'',heat_no:0}:o)?.event_name;
   o.at=Date.now(); o.qid=o.at+'-'+Math.random().toString(36).slice(2);
-  const q=OB(), i=o.t==='field'?q.findIndex(x=>x.key===o.key&&x.by===o.by&&!x.force):-1;
+  const q=OB(), i=o.t==='field'?q.findIndex(x=>x.key===o.key&&x.by===o.by&&!x.force&&x.qid!==sendingId):-1;
   if(i>=0) q[i]={...o, before:q[i].before, qid:q[i].qid}; else q.push(o);   // marks typed again for the same athlete replace the waiting copy
   setOB(q); applyLocal(o); cacheSave(); paintNet();
 }
@@ -226,28 +236,30 @@ const HELD=/Not signed in for this meet|signed in for a different event|already 
 async function flush(fromLoad){
   if(syncing||conflict||!MQ().length) return;
   if(!navigator.onLine){ netOnline=false; return paintNet(); }
-  syncing=true; hold=''; paintNet(); let done=0;
+  syncing=true; hold=''; paintNet(); let done=0, removed=0;
   try{
     const {data:sd}=await sb.auth.getSession().catch(()=>({data:{}}));
     if(!sd?.session){ needSignIn=true; return; }
     needSignIn=false;
     while(MQ().length){
-      const o=MQ()[0]; let srv=null, v='go';
+      const o=MQ()[0]; let srv=null, v='go', cur=null; sendingId=o.qid;
       if(o.t!=='lanes'){ srv=await rpc(o.t==='field'?'staging_field':'staging_heats',{p_meet:MEET_ID});
-        const cur=o.t==='field'?findMark(srv,o):findHeat(srv,o); v=verdict(o,cur); if(v==='conflict'){ conflict={o,cur}; break; } }
+        cur=o.t==='field'?findMark(srv,o):findHeat(srv,o); v=verdict(o,cur); if(v==='conflict'){ conflict={o,cur}; break; } }
       if(v==='go'){
         try{ await runOp(o,o.t==='field'?null:srv); done++;
           // the change log stamps the upload time; this line records when it was typed
           await rpc('staging_offline_note',{p_meet:MEET_ID,p_what:describe(o),p_at:new Date(o.at).toISOString()}).catch(()=>{});
         }catch(e){ if(e.net){ netOnline=false; break; } if(e.auth){ needSignIn=true; break; }
           if(HELD.test(e.message)){ hold=e.message; break; }
-          const f=LS('outfail')||[]; f.push({what:describe(o),msg:e.message,at:Date.now()}); LS('outfail',f); }
+          const f=LS('outfail')||[]; f.push({what:describe(o),msg:e.message,at:Date.now()}); LS('outfail',f);
+          const q=OB(), nx=q.find(x=>x.qid!==o.qid&&x.key===o.key&&x.by===o.by);
+          if(nx&&o.t!=='lanes'){ nx.before=o.t==='field'?snapField(cur):snapHeat(cur); setOB(q); } }
       }
-      setOB(OB().filter(x=>x.qid!==o.qid));
+      setOB(OB().filter(x=>x.qid!==o.qid)); removed++;
     }
   }catch(e){ if(e.net) netOnline=false; else if(e.auth) needSignIn=true; else if(HELD.test(e.message)) hold=e.message; }
-  finally{ syncing=false; paintNet(); }
-  if(done&&!MQ().length){ flash(`Back online — ${done} change${done===1?'':'s'} saved on this phone ${done===1?'is':'are'} uploaded.`);
+  finally{ syncing=false; sendingId=null; paintNet(); }
+  if(removed&&!MQ().length){ if(done) flash(`Back online — ${done} change${done===1?'':'s'} saved on this phone ${done===1?'is':'are'} uploaded.`);
     if(!fromLoad){ await loadAll(); const a=document.activeElement; if(!(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))) render(); } }
 }
 function paintNet(){
@@ -255,7 +267,7 @@ function paintNet(){
   const q=MQ(), o2=others(), fails=LS('outfail')||[], n=q.length, s=n===1?'':'s'; let h='';
   if(conflict){ const o=conflict.o, c=conflict.cur;
     h+=`<div class="card border-2 border-amber-500 bg-amber-50 text-sm mb-2"><b>Changed on another phone too:</b> ${esc(describe(o))}.
-      While this phone was offline ${c?esc(c.updated_by||'someone else')+' changed it':'someone else deleted it'}. Which one do we keep?
+      While this phone was offline ${c?esc(c.updated_by||'someone else')+' changed it':'someone else deleted it'}. Which one do we keep?${o.t==='field'?'':' <b>Keep theirs</b> drops all your waiting changes to this race; check it afterwards and seed anyone missing.'}
       <div class="flex gap-2 flex-wrap mt-2"><button class="btn-sm bg-blue-600 text-white" data-cf="mine">Keep mine (this phone)</button><button class="btn-sm border bg-white" data-cf="theirs">Keep theirs</button></div></div>`; }
   if(needSignIn&&n) h+=`<div class="card border-2 border-red-400 bg-red-50 text-sm mb-2"><b>Sign in again to upload.</b> Your ${n} change${s} are safe on this phone. <button class="btn-sm bg-blue-600 text-white ml-2" data-signin>Sign in</button></div>`;
   else if(hold&&n) h+=`<div class="card border-2 border-red-400 bg-red-50 text-sm mb-2"><b>Your ${n} change${s} can't upload yet:</b> ${esc(hold)} They stay saved on this phone.
@@ -277,8 +289,9 @@ function paintNet(){
     setOB(others()); hold=''; await loadAll(); render(); });
   el.querySelector('[data-adopt]')?.addEventListener('click',async()=>{ if(!confirm('Upload them under your name? The change log will show you.')) return;
     setOB(OB().map(o=>({...o,by:me(),byName:user?.email||''}))); await flush(true); await loadAll(); render(); });
-  el.querySelectorAll('[data-cf]').forEach(b=>b.addEventListener('click',async()=>{ const o=conflict.o;
-    if(b.dataset.cf==='mine') setOB(OB().map(x=>x.qid===o.qid?{...x,force:true}:x)); else setOB(OB().filter(x=>!(x.key===o.key&&x.by===o.by)));
+  el.querySelectorAll('[data-cf]').forEach(b=>b.addEventListener('click',async()=>{ if(!conflict) return; const o=conflict.o;
+    const same=x=>x.by===o.by&&(o.t==='field'||o.t==='lanes'?x.key===o.key:!!opRace(o)&&x.t!=='field'&&x.t!=='lanes'&&opRace(x)===opRace(o));
+    if(b.dataset.cf==='mine') setOB(OB().map(x=>x.qid===o.qid?{...x,force:true}:x)); else setOB(OB().filter(x=>!same(x)));
     conflict=null; await flush(true); await loadAll(); render(); }));
 }
 window.addEventListener('online',()=>{ netOnline=true; paintNet(); flush(); });
@@ -293,7 +306,7 @@ sb.auth.onAuthStateChange(async(_e,session)=>{
   if(user){ try{ localStorage.setItem('stg_user',JSON.stringify({id:user.id,email:user.email})); }catch(e){} }
   if(!user){ const u=JSON.parse(localStorage.getItem('stg_user')||'null');
     if(!u||!MEET_ID||!localStorage.getItem('stg_'+MEET_ID+'_board')||window.__authDone) return;
-    let up=navigator.onLine; if(up){ try{ await fetch(CFG.SUPABASE_URL+'/auth/v1/health',{signal:AbortSignal.timeout(5000)}); }catch(e){ up=false; } }
+    let up=navigator.onLine; if(up){ try{ await fetch(CFG.SUPABASE_URL+'/auth/v1/health',{signal:window.AbortSignal&&AbortSignal.timeout?AbortSignal.timeout(5000):undefined}); }catch(e){ up=false; } }
     if(up) return;
     user=u; window.__authDone='offline'; netOnline=false; needSignIn=true;
     $('login').classList.add('hidden'); $('app').classList.remove('hidden');
@@ -436,11 +449,11 @@ async function listMeets(){
 
 // ---------- load ----------
 async function loadAll(){
-  if(MQ().length) await flush(true);
+  if(MQ().length) flush();                 // uploads in the background, then reloads: nobody waits on a weak signal
   let ok=false, loadError='';
   if(!MQ().length){ try{
     const [b,h,f]=await Promise.all([rpc('staging_board',{p_meet:MEET_ID}),rpc('staging_heats',{p_meet:MEET_ID}),rpc('staging_field',{p_meet:MEET_ID})]);
-    board=b; heats=h||[]; fieldRows=f||[]; cacheSave(); ok=true; netOnline=true;
+    board=b; heats=h||[]; fieldRows=f||[]; MQ().forEach(applyLocal); cacheSave(); ok=true; netOnline=true;   // (typed while this was loading)
   }catch(e){
     if(vol&&/Not signed in for this meet/.test(e.message)){ forgetMeet(MEET_ID); location.reload(); }
     if(e.net) netOnline=false; else loadError=e.message;
@@ -496,7 +509,7 @@ const callTime=at=>new Date(at).toLocaleTimeString('en-US',{timeZone:'America/Lo
 async function loadCalls(){
   if(!navigator.onLine) return;
   try{ const q=vol?sb.rpc('staging_calls_sent',{p_meet:MEET_ID}):sb.from('stage_calls').select('id,call_key,level,auto,at').eq('meet_id',MEET_ID).order('at');
-    const {data,error}=await ((q.abortSignal&&window.AbortSignal&&AbortSignal.timeout)?q.abortSignal(AbortSignal.timeout(15000)):q);
+    const {data,error}=await timed(q,15000);
     if(error){ if(/stage_calls/.test(error.message)) callsReady=false; return; }
     calls=data||[]; callsReady=true; }catch(e){}
 }
@@ -723,7 +736,7 @@ function wireBody(r,d){
     const gone=h.lanes.find(l=>l.lane===+lane);
     try{ await saveHeat(r,h,h.lanes.filter(l=>l.lane!==+lane),h.status);
       if(gone.registration_id){ const set=hereSet(r); set.delete(gone.registration_id); saveHere(r,set); } repaint(); }catch(e){ flash(e.message,true); } });
-  d.querySelectorAll('[data-print]').forEach(b=>b.onclick=()=>printHeats(r,[heats.find(x=>x.id===b.dataset.print)]));
+  d.querySelectorAll('[data-print]').forEach(b=>b.onclick=()=>{ const h=heats.find(x=>x.id===b.dataset.print); if(h) printHeats(r,[h]); else heatOrReload(b.dataset.print,repaint); });
 }
 // A heat made on this phone gets its real id once it uploads; a button drawn before that reloads instead of failing.
 async function heatOrReload(id,repaint){ const h=heats.find(x=>x.id===id); if(h) return h;
