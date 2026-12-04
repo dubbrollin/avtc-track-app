@@ -70,6 +70,8 @@ Athletes need their competition number in Meet Manager. Any athlete without one 
 ## Practice meets
 A meet marked **practice** (`meets.is_practice`) is for trying the page out. Its lists use **last season's** certified athletes and their last-season best marks. It's hidden from parents, coaches, the schedule and results; the fee check is skipped, but event limits still apply. The staging page shows a PRACTICE label.
 
+To try **Meet Register** too, a practice meet can be left **open** (not archived). Families never see it (Parent Dashboard, team pages, schedule, results, Call Board); on Meet Register only admins and coaches of its teams do. Archive it on the Meets page when testing is done.
+
 Nov 26, 2026: **"PRACTICE - Meet Day Staging test (not a real meet)"** was created for Riley with SCTC, WVE, LRR, SFR and FP. Those are the 5 teams with the most certified 2026 athletes who have results: 1,176 athletes in all. Delete it when you're done testing; its entries go with it.
 
 ## If something breaks on meet day

@@ -285,7 +285,7 @@ TeamHub.mountStore=async function(el, ctx){
 const CATS={field:'Field events',track:'On the track',meet:'Running the meet',hospitality:'Snack bar & hospitality',setup:'Set-up & clean-up',other:'Other'};
 const CAT_ORDER=['field','track','meet','hospitality','setup','other'];
 // Meets this season that a team is at, with today's and future ones first.
-async function teamMeets(sb, teams){ const season=+(await window.currentSeason()); const {data,error}=await sb.from('meets').select('id,name,meet_date,location,venue,week_no,host_team_code,team_codes,is_championship,is_invitational,status').eq('season_year',season).order('meet_date'); if(error) throw error;
+async function teamMeets(sb, teams){ const season=+(await window.currentSeason()); const {data,error}=await sb.from('meets').select('id,name,meet_date,location,venue,week_no,host_team_code,team_codes,is_championship,is_invitational,status').eq('season_year',season).eq('is_practice',false).order('meet_date'); if(error) throw error;
   const unassigned=m=>m.week_no&&!m.host_team_code&&!(m.team_codes||[]).length&&!m.is_invitational&&!m.is_championship;
   return (data||[]).filter(m=>!unassigned(m)&&m.status!=='archived'&&teams.some(t=>window.meetHasTeam(m,t))); }
 const meetLabel=m=>`${fmtD(m.meet_date)} · ${m.week_no?'Week '+m.week_no+(m.host_team_code?' @ '+TEAM(m.host_team_code):''):m.name}`;

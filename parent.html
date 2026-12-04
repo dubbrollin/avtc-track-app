@@ -408,7 +408,7 @@ function renderBests(rows, stds){
 }
 
 async function loadMeets(){
-  const {data}=await sb.from('meets').select('*').eq('season_year',await window.currentSeason()).neq('status','archived').order('meet_date');
+  const {data}=await sb.from('meets').select('*').eq('season_year',await window.currentSeason()).neq('status','archived').eq('is_practice',false).order('meet_date');
   const myTeams=[...new Set(myRegs.filter(r=>r.status!=='rejected').map(r=>r.team_code))];
   meets=(data||[]).filter(m=>myTeams.some(c=>window.meetHasTeam(m,c))); // only meets at least one of my athletes' teams is competing at
   mountHub(myTeams);
