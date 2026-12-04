@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
       const back = `${APP_URL}/coach.html?view=roster&tab=payments&stripe=${encodeURIComponent(team)}`;
       const link = await stripeV2("/v2/core/account_links", {
         account: acctRow!.stripe_account_id,
-        use_case: { type: "account_onboarding", account_onboarding: { collection_options: { fields: "eventually_due" }, return_url: back, refresh_url: back + "&refresh=1" } },
+        use_case: { type: "account_onboarding", account_onboarding: { configurations: ["merchant"], collection_options: { fields: "eventually_due" }, return_url: back, refresh_url: back + "&refresh=1" } },
       });
       return json({ url: link.url, account_id: acctRow!.stripe_account_id, status: acctRow!.status });
     }
