@@ -1342,6 +1342,7 @@ async function uploadProof(file, prefix){
 // ================= PARENT SUBMIT =================
 $('parentForm').addEventListener('submit', async(e)=>{
   e.preventDefault();
+  const btn=e.target.querySelector('button[type=submit]'); if(btn.disabled) return; btn.disabled=true;   // a double tap sent the same athlete twice
   const msg=$('parentMsg'); msg.textContent='Submitting…'; msg.className='text-sm mt-2 text-gray-600';
   try{
     const aSig=athleteSig.get(), pSig=parentSig.get();
@@ -1422,7 +1423,7 @@ $('parentForm').addEventListener('submit', async(e)=>{
       <div class="flex flex-wrap gap-2 mt-2"><a class="btn bg-blue-600 text-white" href="parent.html">Back to my dashboard →</a><a class="btn bg-green-600 text-white" href="${payLink}">Payment portal →</a></div></div>`; IMPORT=null; return; }
     if(wantsAcct) await ensureAccount($('email').value.trim(), p1, msg);
     $('nextChild').onclick=()=>startNextChild(e.target);
-  }catch(err){ msg.textContent='Error: '+(err.message||err); msg.className='text-sm mt-2 text-red-600'; }
+  }catch(err){ btn.disabled=false; msg.textContent='Error: '+(err.message||err); msg.className='text-sm mt-2 text-red-600'; }
 });
 
 // ---- Confirm & sign: an athlete the team already imported (imports.js, supabase/2026-11-10-team-imports.sql) ----
@@ -1478,7 +1479,7 @@ async function teamFeeSettings(code){ try{ const {data}=await sb.from('team_paym
 const FAMILY_FIELDS=['teamCode','address','city','zip','phone','email','emergencyName','emergencyPhone','parent1Name','parent1Rel','parent2Name','parent2Rel','insuranceCarrier'];
 function clearAthleteFields(form, everything){
   const keep=everything?{}:Object.fromEntries(FAMILY_FIELDS.map(id=>[id,$(id).value])), keepLast=$('lastName').value;
-  form.reset(); for(const [id,v] of Object.entries(keep)) $(id).value=v;
+  form.reset(); form.querySelector('button[type=submit]').disabled=false; for(const [id,v] of Object.entries(keep)) $(id).value=v;
   if(!everything) $('lastName').value=keepLast; // siblings usually share a last name — easy to change
   $('divisionShow').value=''; $('priorTeamWrap').classList.add('hidden'); $('priorTeam').classList.add('hidden'); updateVus();
   pastPick=null; autoDismissed=''; $('pastMatches').classList.add('hidden'); $('pastMatches').innerHTML='';
