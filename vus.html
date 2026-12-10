@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=b3">
-<script src="theme.js?v=b3"></script>
+<script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script><script src="shared.js"></script>
 <style>
@@ -160,8 +160,8 @@ $('newPostBtn').onclick=()=>editor(null);
 $('posts').addEventListener('click',async e=>{ const b=e.target.closest('[data-act]'); if(!b) return;
   const p=posts.find(x=>x.id===b.closest('[data-id]').dataset.id); if(!p) return;
   if(b.dataset.act==='edit') return editor(p);
-  if(b.dataset.act==='pin'){ const {error}=await sb.from('vus_posts').update({pinned:!p.pinned}).eq('id',p.id); if(error) return alert(error.message); return loadPosts(); }
-  if(b.dataset.act==='del'){ if(!confirm('Delete the post "'+p.title+'"?')) return; const {error}=await sb.from('vus_posts').delete().eq('id',p.id); if(error) return alert(error.message); loadPosts(); }
+  if(b.dataset.act==='pin'){ const {error}=await sb.from('vus_posts').update({pinned:!p.pinned}).eq('id',p.id); if(error) return (await uiAlert(error.message)); return loadPosts(); }
+  if(b.dataset.act==='del'){ if(!(await uiConfirm('Delete the post "'+p.title+'"?'))) return; const {error}=await sb.from('vus_posts').delete().eq('id',p.id); if(error) return (await uiAlert(error.message)); loadPosts(); }
 });
 
 async function loadPosts(){

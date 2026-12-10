@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=b3">
-<script src="theme.js?v=b3"></script>
+<script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script><script src="shared.js"></script><script src="events.js"></script><script src="results.js"></script><script src="live-connect.js"></script>
 <style>.btn{padding:.5rem .9rem;border-radius:.5rem;font-weight:600}
@@ -189,12 +189,12 @@ function pickedTeams(box){ if(box.querySelector('[data-team="__ALL"]').checked) 
 
 $('create').onclick=async()=>{
   const name=$('mName').value.trim(), date=$('mDate').value, close=$('mClose').value;
-  if(!name||!date||!close) return alert('Name, date and entries-close are required.');
+  if(!name||!date||!close) return (await uiAlert('Name, date and entries-close are required.'));
   const team_codes=pickedTeams($('mTeams'));
   const {data:m,error}=await sb.from('meets').insert({name,meet_date:date,location:$('mLoc').value.trim(),entries_close:new Date(close).toISOString(),team_codes}).select().single();
-  if(error) return alert(error.message);
+  if(error) return (await uiAlert(error.message));
   const e2=await buildEvents(m.id);
-  if(e2) return alert(e2.message);
+  if(e2) return (await uiAlert(e2.message));
   $('mName').value=$('mLoc').value=''; load();
 };
 // ---- Team Manager "Entry Events" report (CSV export) -> meet events, keeping Team Manager's own event numbers ----
@@ -307,24 +307,24 @@ async function act(a,id){
   if(TIMER&&a!=='results'&&a!=='texport') return;
   if(a==='texport'){
     // Timers can't read entries/rosters directly; meet_export() returns exactly what this one meet's Hy-Tek file needs.
-    const all=[]; for(let f=0;;f+=1000){ const {data,error}=await sb.rpc('meet_export',{p_meet:id}).range(f,f+999); if(error) return alert(error.message); all.push(...(data||[])); if(!data||data.length<1000) break; }
+    const all=[]; for(let f=0;;f+=1000){ const {data,error}=await sb.rpc('meet_export',{p_meet:id}).range(f,f+999); if(error) return (await uiAlert(error.message)); all.push(...(data||[])); if(!data||data.length<1000) break; }
     const reg=x=>({id:x.reg_id,first_name:x.first_name,last_name:x.last_name,gender:x.gender,dob:x.dob,division:x.division,age_on_dec31:x.age_on_dec31,team_code:x.team_code});
     const rows=all.filter(x=>x.kind==='entry').map(x=>({r:reg(x),e:{code:x.ev_code,name:x.ev_name,division:x.ev_division,gender:x.ev_gender,is_relay:x.ev_is_relay},mark:x.seed_mark,rt:x.relay_team,leg:x.leg}));
-    if(!rows.length) return alert('No entries yet for this meet.');
+    if(!rows.length) return (await uiAlert('No entries yet for this meet.'));
     window.__hyDropped=0; const txt=hytekEntries(rows,CFG,all.filter(x=>x.kind==='roster').map(reg));
-    if(window.__hyDropped) alert(window.__hyDropped+' relay alternate(s) were left out of the file because their relay has fewer than 4 runners.');
+    if(window.__hyDropped) (await uiAlert(window.__hyDropped+' relay alternate(s) were left out of the file because their relay has fewer than 4 runners.'));
     const a2=document.createElement('a'); a2.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));
     a2.download=`${m.name.replace(/[^\w]+/g,'_')}_ALL_TEAMS_entries_and_roster.txt`; a2.click(); return;
   }
   if(a==='teams'){ const p=$('panel-'+id); if(p.querySelector('[data-team]')){ p.innerHTML=''; return; }
     p.innerHTML=`<div class="rounded-lg border p-2"><div class="text-sm font-semibold mb-1">Which teams compete at ${m.name}?</div><p class="text-xs text-gray-500 mb-1">Only these teams' coaches and parents see this meet. Athletes from other teams can't be entered in it.</p><div class="flex flex-wrap gap-x-4 gap-y-1 text-sm" data-teams-box>${teamPickerHtml(m.team_codes||[])}</div><button class="btn bg-blue-600 text-white text-sm mt-2" data-save-teams>Save teams</button></div>`;
     wireTeamPicker(p.querySelector('[data-teams-box]'));
-    p.querySelector('[data-save-teams]').onclick=async()=>{ const team_codes=pickedTeams(p.querySelector('[data-teams-box]')); const {error}=await sb.from('meets').update({team_codes}).eq('id',id); if(error) return alert(error.message); load(); };
+    p.querySelector('[data-save-teams]').onclick=async()=>{ const team_codes=pickedTeams(p.querySelector('[data-teams-box]')); const {error}=await sb.from('meets').update({team_codes}).eq('id',id); if(error) return (await uiAlert(error.message)); load(); };
     return; }
   if(a==='toggle'){ await sb.from('meets').update({status:m.status==='open'?'closed':'open'}).eq('id',id); return load(); }
   if(a==='champ'){ await sb.from('meets').update({is_championship:!m.is_championship}).eq('id',id); return load(); }
   if(a==='invit'){ await sb.from('meets').update({is_invitational:!m.is_invitational}).eq('id',id); return load(); }
-  if(a==='archive'){ if(!confirm(`Archive "${m.name}"? Entries are kept but parents won't see it.`)) return; await sb.from('meets').update({status:'archived'}).eq('id',id); return load(); }
+  if(a==='archive'){ if(!(await uiConfirm(`Archive "${m.name}"? Entries are kept but parents won't see it.`))) return; await sb.from('meets').update({status:'archived'}).eq('id',id); return load(); }
   if(a==='events'){
     const {data:evs}=await sb.from('meet_events').select('*').eq('meet_id',id).order('division').order('gender').order('name');
     const byDiv={}; evs.forEach(e=>(byDiv[e.division+' '+e.gender]??=[]).push(e));
@@ -332,7 +332,7 @@ async function act(a,id){
       Object.entries(byDiv).map(([k,list])=>`<div class="mb-2"><div class="font-semibold text-sm">${k}</div><div class="flex flex-wrap gap-x-4">`+
       list.map(e=>`<label class="text-sm"><input type="checkbox" checked data-ev="${e.id}"> ${e.name}</label>`).join('')+`</div></div>`).join('');
     $('panel-'+id).querySelectorAll('[data-ev]').forEach(cb=>cb.onchange=async()=>{
-      if(!confirm('Remove this event from the meet?')) { cb.checked=true; return; }
+      if(!(await uiConfirm('Remove this event from the meet?'))) { cb.checked=true; return; }
       await sb.from('meet_events').delete().eq('id',cb.dataset.ev);
     });
   }
@@ -351,11 +351,11 @@ async function act(a,id){
         const [{count:nEn},{count:nEv}]=await Promise.all([
           sb.from('entries').select('*',{count:'exact',head:true}).eq('meet_id',id),
           sb.from('meet_events').select('*',{count:'exact',head:true}).eq('meet_id',id)]);
-        if(nEn>0) return alert(`This meet already has ${nEn} athlete entries, so its events can't be replaced without losing them.`);
-        if(nEv && !confirm(`Replace this meet's ${nEv} current events with these ${parsed.events.length}? (No athletes are entered yet, so nothing is lost.)`)) return;
-        if(nEv){ const {error}=await sb.from('meet_events').delete().eq('meet_id',id); if(error) return alert(error.message); }
+        if(nEn>0) return (await uiAlert(`This meet already has ${nEn} athlete entries, so its events can't be replaced without losing them.`));
+        if(nEv && !(await uiConfirm(`Replace this meet's ${nEv} current events with these ${parsed.events.length}? (No athletes are entered yet, so nothing is lost.)`))) return;
+        if(nEv){ const {error}=await sb.from('meet_events').delete().eq('meet_id',id); if(error) return (await uiAlert(error.message)); }
         const {error}=await sb.from('meet_events').insert(parsed.events.map(x=>({...x,meet_id:id})));
-        if(error) return alert(error.message);
+        if(error) return (await uiAlert(error.message));
         pv.innerHTML=`Saved ${parsed.events.length} events.`; setTimeout(load,1200);
       };
     };
@@ -365,17 +365,17 @@ async function act(a,id){
     const [{count:nEv},{count:nEn}]=await Promise.all([
       sb.from('meet_events').select('*',{count:'exact',head:true}).eq('meet_id',id),
       sb.from('entries').select('*',{count:'exact',head:true}).eq('meet_id',id)]);
-    if(nEn>0) return alert(`"${m.name}" already has ${nEn} athlete entries, so its events can't be rebuilt without losing them. Ask before doing that.`);
-    if(!confirm(nEv?`Replace this meet's ${nEv} events with the standard event list? (No athletes are entered yet, so nothing is lost.)`:'Fill this meet with the standard event list?')) return;
-    if(nEv){ const {error}=await sb.from('meet_events').delete().eq('meet_id',id); if(error) return alert(error.message); }
-    const err=await buildEvents(id); if(err) return alert(err.message);
-    alert('Events built from the standard list.'); return load();
+    if(nEn>0) return (await uiAlert(`"${m.name}" already has ${nEn} athlete entries, so its events can't be rebuilt without losing them. Ask before doing that.`));
+    if(!(await uiConfirm(nEv?`Replace this meet's ${nEv} events with the standard event list? (No athletes are entered yet, so nothing is lost.)`:'Fill this meet with the standard event list?'))) return;
+    if(nEv){ const {error}=await sb.from('meet_events').delete().eq('meet_id',id); if(error) return (await uiAlert(error.message)); }
+    const err=await buildEvents(id); if(err) return (await uiAlert(err.message));
+    (await uiAlert('Events built from the standard list.')); return load();
   }
   if(a==='results') return resultsPanel(m);
   if(a==='summary'||a==='export'){
     // The server returns at most 1,000 rows per request, and a big meet (the Invitational) has 1,000+ athletes and several thousand entries,
     // so every lookup below is paged until it runs dry.
-    const pageAll=async(mk)=>{ const all=[]; for(let f=0;;f+=1000){ const {data,error}=await mk().range(f,f+999); if(error){ alert(error.message); break; } all.push(...(data||[])); if(!data||data.length<1000) break; } return all; };
+    const pageAll=async(mk)=>{ const all=[]; for(let f=0;;f+=1000){ const {data,error}=await mk().range(f,f+999); if(error){ (await uiAlert(error.message)); break; } all.push(...(data||[])); if(!data||data.length<1000) break; } return all; };
     const evs=await pageAll(()=>sb.from('meet_events').select('*').eq('meet_id',id).order('id'));
     const ens=await pageAll(()=>sb.from('entries').select('*').eq('meet_id',id).order('id'));
     // Every athlete on every team that entered this meet (the complete roster), verified only.
@@ -393,9 +393,9 @@ async function act(a,id){
       $('panel-'+id).innerHTML=`<p class="text-sm font-semibold">${rows.length} entries, ${new Set(rows.map(x=>x.r.id)).size} athletes</p>`+
         Object.entries(byEv).sort().map(([k,v])=>`<div class="text-sm"><b>${k}</b>: ${v.join(', ')}</div>`).join('');
     } else {
-      if(!rows.length) return alert('No entries yet.');
+      if(!rows.length) return (await uiAlert('No entries yet.'));
       window.__hyDropped=0; const txt=hytekEntries(rows,CFG,rosterOnly);
-      if(window.__hyDropped) alert(window.__hyDropped+' relay alternate(s) were left out of the file because their relay has fewer than 4 runners — fill legs 1-4 first, then re-download.');
+      if(window.__hyDropped) (await uiAlert(window.__hyDropped+' relay alternate(s) were left out of the file because their relay has fewer than 4 runners — fill legs 1-4 first, then re-download.'));
       const a2=document.createElement('a'); a2.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));
       a2.download=`${m.name.replace(/[^\w]+/g,'_')}_ALL_TEAMS_entries_and_roster.txt`; a2.click();
     }
@@ -428,7 +428,7 @@ async function resultsPanel(m){
   if(rerr) $('rprev-'+m.id).innerHTML='<span class="text-red-600">Could not load the athlete list: '+rerr.message+'</span>';
   if(liveOk) window.mountLiveConnect($('live-'+m.id),{sb,meet:m,getRegs:()=>regs});
   uploadHistory(m); backupBox(m,{post:true,regs});
-  if($('rdel-'+m.id)) $('rdel-'+m.id).onclick=async()=>{ if(!confirm(`Delete ALL results for "${m.name}"? This can't be undone.`)) return;
+  if($('rdel-'+m.id)) $('rdel-'+m.id).onclick=async()=>{ if(!(await uiConfirm(`Delete ALL results for "${m.name}"? This can't be undone.`))) return;
     await sb.from('results').delete().eq('meet_id',m.id); resultsPanel(m); };
   $('rf-'+m.id).onchange=async ev=>{
     const pv=$('rprev-'+m.id);
@@ -518,9 +518,9 @@ async function backupBox(m, opts){
   box.querySelectorAll('[data-bk]').forEach(a=>a.onclick=e=>{ e.preventDefault(); window.downloadMeetBackup(sb,a.dataset.bk,a.dataset.name); });
   // Take down a file uploaded by mistake (site admins — the database refuses anyone else). Results already posted stay as they are.
   box.querySelectorAll('[data-rmbk]').forEach(a=>a.onclick=async e=>{ e.preventDefault();
-    if(!confirm(`Remove "${a.dataset.name}" from this meet's backups? Teams won't be able to download it any more. Results already posted are not changed.`)) return;
+    if(!(await uiConfirm(`Remove "${a.dataset.name}" from this meet's backups? Teams won't be able to download it any more. Results already posted are not changed.`))) return;
     const {data:gone,error}=await sb.from('meet_backups').delete().eq('id',a.dataset.rmbk).select('id');
-    if(error||!gone||!gone.length) return alert('Only a site admin can remove a backup.'+(error?' ('+error.message+')':''));
+    if(error||!gone||!gone.length) return (await uiAlert('Only a site admin can remove a backup.'+(error?' ('+error.message+')':'')));
     await sb.storage.from('meet-backups').remove([a.dataset.path]); backupBox(m); });
   $('bkf-'+m.id).onchange=async e=>{
     const f=e.target.files[0], msg=$('bkmsg-'+m.id); if(!f) return;

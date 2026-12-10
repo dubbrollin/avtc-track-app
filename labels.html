@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=b3">
-<script src="theme.js?v=b3"></script>
+<script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="config.js"></script><script src="shared.js"></script><script src="events.js"></script><script src="results.js"></script><script src="league-records.js"></script><script src="labels.js?v=2"></script>
@@ -443,7 +443,7 @@ function setupUi(){
   document.querySelectorAll('#tab-bar input, #tab-bar select').forEach(el=>el.addEventListener('change',()=>{ $('bEvBox').classList.toggle('dis',radio('bSource')!=='event'); updateCounts(); }));
   $('eSelAll').onclick=()=>{ document.querySelectorAll('#eBody input').forEach(c=>c.checked=true); updateCounts(); };
   $('eDesel').onclick=()=>{ document.querySelectorAll('#eBody input').forEach(c=>c.checked=false); updateCounts(); };
-  $('memoSave').onclick=()=>{ const n=prompt('Name for these label settings (e.g. "Ribbons top 6"):'); if(!n) return; const m=memos(); m[n.trim()]=getState(); LS('vyc-label-memos',m); fillMemos(); $('memoSel').value=n.trim(); $('memoDel').classList.remove('hidden'); };
+  $('memoSave').onclick=async()=>{ const n=(await uiPrompt('Name for these label settings (e.g. "Ribbons top 6"):')); if(!n) return; const m=memos(); m[n.trim()]=getState(); LS('vyc-label-memos',m); fillMemos(); $('memoSel').value=n.trim(); $('memoDel').classList.remove('hidden'); };
   $('memoSel').onchange=()=>{ const s=memos()[$('memoSel').value]; $('memoDel').classList.toggle('hidden',!s); if(s) setState(s); };
   $('memoDel').onclick=()=>{ const m=memos(); delete m[$('memoSel').value]; LS('vyc-label-memos',m); fillMemos(); };
   fillMemos();
@@ -464,13 +464,13 @@ function entryOpts(){ return {team:$('teamSel').value, events:new Set([...docume
 function entryCtx(){ return {meet, events:entryEvs, entries, regs, results, markToValue:window.markToValue}; }
 function barOpts(test){ return {test, source:radio('bSource'), events:new Set([...document.querySelectorAll('#bBody input:checked')].map(c=>c.dataset.k)), gender:radio('bGender'), sort:radio('bSort'), digits:+radio('bDigits'), from:$('bFrom').value, to:$('bTo').value, birthYear:$('bBirth').checked, team:$('teamSel').value}; }
 async function makeEntry(){
-  const o=entryOpts(); if(!o.events.size&&!o.blanks){ alert('Tick at least one event (or ask for blank cards).'); return; }
+  const o=entryOpts(); if(!o.events.size&&!o.blanks){ (await uiAlert('Tick at least one event (or ask for blank cards).')); return; }
   const cards=ML.buildEntryCards(entryCtx(),o); if(!cards.length){ $('eOut').innerHTML='<div class="box text-sm">No entries for these choices.</div>'; return; }
   $('eGo').disabled=true;
   try{ const bytes=await ML.renderPdf(cards,$('eStock').value,{skip:(+$('eSkip').value||1)-1,outline:$('eOutline').checked}); const team=$('teamSel').value; deliver(bytes,`Entry-Cards-${slug(meet.name)}-${team==='ALL'?'All':team}.pdf`,$('eOut')); } finally { $('eGo').disabled=false; }
 }
 async function makeBar(test){
-  const o=barOpts(test); if(o.source==='event'&&!o.events.size&&!test){ alert('Tick at least one event in the Events list.'); return; }
+  const o=barOpts(test); if(o.source==='event'&&!o.events.size&&!test){ (await uiAlert('Tick at least one event in the Events list.')); return; }
   const labels=ML.buildBarcodes(await compCtx({kind:'bar'}),o);
   if(!labels.length){ $('bOut').innerHTML='<div class="box text-sm">No bar codes for these choices. Only athletes with a competitor number get one — check the Comp# range, or use "No Name Comp# Range".</div>'; return; }
   const bytes=await ML.renderPdf(labels,$('bStock').value,{skip:test?0:(+$('bSkip').value||1)-1,outline:test||$('bOutline').checked});
@@ -536,7 +536,7 @@ function deliver(bytes,name,outEl){
   const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
 }
 async function makeAward(){
-  const o=awardOpts(); if(!o.events.size){ alert('Tick at least one event in the Event List.'); return; }
+  const o=awardOpts(); if(!o.events.size){ (await uiAlert('Tick at least one event in the Event List.')); return; }
   const labels=ML.buildAwardLabels(awardCtx(),o);
   if(!labels.length){ $('aOut').innerHTML='<div class="box text-sm">No labels for these choices — try a wider place range, more events, or another award type.</div>'; return; }
   $('aGo').disabled=true;

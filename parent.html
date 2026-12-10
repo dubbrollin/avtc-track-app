@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=b3">
-<script src="theme.js?v=b3"></script>
+<script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script><script src="shared.js"></script><script src="events.js"></script><script src="payments.js"></script><script src="messenger.js"></script><script src="livestream.js"></script><script src="team-hub.js"></script><script src="imports.js"></script>
 <style>
@@ -227,8 +227,8 @@ function vusStatus(el,reg,q){
     ${q.status==='accepted'?`<p class="text-xs text-gray-600 mt-1">Fee: $${(q.fee_amount_cents/100).toFixed(0)} — ${q.fee_paid?'paid. Thank you!':'Valley United will send payment instructions.'}</p>`:''}
     ${q.status==='submitted'?'<button type="button" class="text-xs underline text-gray-600 mt-1" data-vus-withdraw>Withdraw this request</button>':''}</div>`;
   const wd=el.querySelector('[data-vus-withdraw]');
-  if(wd) wd.onclick=async()=>{ if(!confirm('Withdraw the Valley United request for '+reg.first_name+'?')) return;
-    const {error}=await sb.from('vus_requests').delete().eq('id',q.id); if(error){ alert(error.message); return; } loadVus(); };
+  if(wd) wd.onclick=async()=>{ if(!(await uiConfirm('Withdraw the Valley United request for '+reg.first_name+'?'))) return;
+    const {error}=await sb.from('vus_requests').delete().eq('id',q.id); if(error){ (await uiAlert(error.message)); return; } loadVus(); };
 }
 // Admin preview (parent.html?vuspreview=<registration id>, opened from Site Admin > Valley United): a site admin or
 // Valley United admin sees exactly what that athlete's parent sees, any time of year — even before requests open.
@@ -457,7 +457,7 @@ document.addEventListener('click',async e=>{
   const [mid,rid,v]=b.dataset.q.split('|'), yes=v==='yes', prev=seasonAtt.find(x=>x.meet_id===mid&&x.registration_id===rid);
   b.disabled=true;
   const {error}=await sb.rpc('answer_attendance',{p_meet:mid,p_reg:rid,p_attending:yes,p_event1:yes?prev?.event_1||null:null,p_event2:yes?prev?.event_2||null:null,p_event3:yes?prev?.event_3||null:null,p_note:prev?.note||null});
-  if(error){ b.disabled=false; alert(error.message.replace(/^.*?: /,'')); return; }
+  if(error){ b.disabled=false; (await uiAlert(error.message.replace(/^.*?: /,''))); return; }
   await renderSeason(); if($('meet').value===mid) await loadMeet(); document.dispatchEvent(new CustomEvent('th:volunteers'));
 });
 // ---- Schedule: this season's meets for my athletes' team(s) — when, where they're going, who they're up against (opens Google Maps) ----
@@ -553,11 +553,11 @@ async function toggle(ev){
   cb.disabled=true;
   if(cb.checked){
     const {error}=await sb.from('entries').insert({meet_id:m.id,registration_id:aId,meet_event_id:eId,entered_by:me});
-    if(error){ alert(error.message.replace(/^.*?: /,'')); cb.checked=false; }
+    if(error){ (await uiAlert(error.message.replace(/^.*?: /,''))); cb.checked=false; }
   } else {
     const en=entries.find(x=>x.registration_id===aId&&x.meet_event_id===eId);
     const {error}=await sb.from('entries').delete().eq('id',en.id);
-    if(error){ alert(error.message); cb.checked=true; }
+    if(error){ (await uiAlert(error.message)); cb.checked=true; }
   }
   await loadMeet();
 }

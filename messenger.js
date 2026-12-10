@@ -388,7 +388,7 @@ window.mountMessenger=async function(root, opts){
     const jp=e.target.closest('[data-jump]'); if(jp) return jumpTo(jp.dataset.jump);
     const rt=e.target.closest('[data-rxt]'); if(rt) return react(rt.dataset.rxt, rt.dataset.e);   // tap a reaction chip to add or take back that emoji
     const vt=e.target.closest('[data-vote]'); if(vt){ if(vt.disabled) return; return vote(vt.dataset.vote, vt.dataset.c); }
-    const pc=e.target.closest('[data-pollclose]'); if(pc){ if(!confirm('End this poll now? Nobody will be able to vote after this.')) return;
+    const pc=e.target.closest('[data-pollclose]'); if(pc){ if(!(await uiConfirm('End this poll now? Nobody will be able to vote after this.'))) return;
       const {error}=await sb.rpc('msg_poll_close',{p_poll:pc.dataset.pollclose}); if(error) toast(clean(error),true); return loadMessages(); }
     const rb=e.target.closest('[data-rx]'); if(rb){ if(pop&&pop.dataset.for==='rx'+rb.dataset.rx) return closePop();
       const p=openPop(rb,'emo',QUICK.map(x=>`<button type="button" data-e="${x}">${x}</button>`).join('')+`<button type="button" class="plus" data-more title="More">＋</button>`); p.dataset.for='rx'+rb.dataset.rx;
@@ -399,7 +399,7 @@ window.mountMessenger=async function(root, opts){
       p.onclick=async ev=>{ const b=ev.target.closest('[data-act]'); if(!b) return; closePop();
         if(b.dataset.act==='reply') return setReply(m);
         if(b.dataset.act==='copy'){ try{ await navigator.clipboard.writeText(m.body); toast('Copied'); }catch(e){ toast('Could not copy on this device',true); } return; }
-        if(!confirm('Remove this message for everyone?')) return;
+        if(!(await uiConfirm('Remove this message for everyone?'))) return;
         const paths=(m.attachments||[]).map(a=>a.path); if(paths.length){ try{ await sb.storage.from(BUCKET).remove(paths); }catch(e){} }
         const {error}=await sb.rpc('msg_delete',{p_message:m.id}); if(error){ toast(clean(error),true); return; } loadMessages(); }; return; } };
 
@@ -494,7 +494,7 @@ window.mountMessenger=async function(root, opts){
   /* ---------- create / edit a group (team admins) ---------- */
   $('newBtn').onclick=()=>groupForm(null);
   $('editBtn').onclick=async()=>{ const c=chans.find(x=>x.id===cur); if(!c) return; if(c.audience!=='direct') return groupForm(c);
-    if(!confirm(c.archived?'Re-open this direct message?':'Close this direct message? Nobody can post in it any more; you and the parent can still read what was sent.')) return;
+    if(!(await uiConfirm(c.archived?'Re-open this direct message?':'Close this direct message? Nobody can post in it any more; you and the parent can still read what was sent.'))) return;
     const {error}=await sb.rpc('msg_save_channel',{p_id:c.id,p_team:team,p_name:c.name,p_audience:'team',p_divisions:null,p_genders:null,p_mode:'chat',p_archived:!c.archived});
     if(error){ toast(clean(error),true); return; } await loadChannels(); openChannel(c.id); };
   function groupForm(c){
@@ -531,7 +531,7 @@ window.mountMessenger=async function(root, opts){
     const have=new Set(chans.filter(c=>c.audience==='divisions'&&(c.divisions||[]).length===1&&!c.genders).map(c=>c.divisions[0]));
     const todo=window.DIVISIONS.map(d=>d.name).filter(n=>!have.has(n));
     if(!todo.length){ toast('Every division already has a group.'); return; }
-    if(!confirm(`Create ${todo.length} two-way chat group${todo.length>1?'s':''} — one for each division: ${todo.join(', ')}?`)) return;
+    if(!(await uiConfirm(`Create ${todo.length} two-way chat group${todo.length>1?'s':''} — one for each division: ${todo.join(', ')}?`))) return;
     for(const n of todo){ const {error}=await sb.rpc('msg_save_channel',{p_id:null,p_team:team,p_name:n+' parents',p_audience:'divisions',p_divisions:[n],p_genders:null,p_mode:'chat',p_archived:false}); if(error){ toast(clean(error),true); break; } }
     loadChannels();
   };

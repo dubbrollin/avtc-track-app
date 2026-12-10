@@ -421,7 +421,7 @@ window.mountLiveConnect=function(host, ctx){
     timer=setInterval(tick, m==='db'?30000:10000);
     if(!el.querySelector('[data-k="stop"]')){ const b=document.createElement('button'); b.type='button'; b.dataset.k='stop'; b.className='btn bg-gray-200 text-sm mt-2 mr-2'; b.textContent='Stop'; b.onclick=()=>{ stop(); log('Stopped.'); };
       const r=document.createElement('button'); r.type='button'; r.dataset.k='report'; r.className='btn bg-gray-100 text-sm mt-2'; r.textContent='Download a database report'; r.title='For troubleshooting: the layout of the Meet Manager database (no athlete names)';
-      r.onclick=async()=>{ if(mode!=='db') return alert('Connect to the database first.'); await loadMdbReader(); const f=await handle.getFile(); const rep=window.describeMeetManagerDb(new window.MDBReader(window.MDBBuffer.from(await f.arrayBuffer())));
+      r.onclick=async()=>{ if(mode!=='db') return (await uiAlert('Connect to the database first.')); await loadMdbReader(); const f=await handle.getFile(); const rep=window.describeMeetManagerDb(new window.MDBReader(window.MDBBuffer.from(await f.arrayBuffer())));
         const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([rep],{type:'text/plain'})); a.download='meet-manager-database-report.txt'; a.click(); };
       $k('status').after(b); b.after(r); }
   }

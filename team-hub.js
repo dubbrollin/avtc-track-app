@@ -119,7 +119,7 @@ TeamHub.mountPosts=async function(el, ctx){
   el.onclick=async e=>{ if(e.target.closest('[data-new]')) return form(null);
     const card=e.target.closest('[data-id]'); if(!card) return; const p=posts.find(x=>x.id===card.dataset.id);
     if(e.target.closest('[data-edit]')) return form(p);
-    if(e.target.closest('[data-del]')){ if(!confirm('Delete this post?')) return; const {error}=await sb.from('team_posts').delete().eq('id',p.id); if(error) return toast(clean(error),true); TeamHub.mountPosts(el,ctx); } };
+    if(e.target.closest('[data-del]')){ if(!(await uiConfirm('Delete this post?'))) return; const {error}=await sb.from('team_posts').delete().eq('id',p.id); if(error) return toast(clean(error),true); TeamHub.mountPosts(el,ctx); } };
 };
 
 /* ============================ gallery ============================ */
@@ -167,8 +167,8 @@ TeamHub.mountGallery=async function(el, ctx){
     if(t.closest('[data-edit-album]')) return albumForm(cur);
     if(t.closest('[data-back]')){ cur=null; await load(); return drawAlbums(); }
     if(t.closest('[data-add]')) return el.querySelector('[data-file]').click();
-    if(t.closest('[data-del-album]')){ if(!confirm(`Delete the album "${cur.name}" and all ${photos.length} photos in it?`)) return; const paths=photos.map(p=>p.path); const {error}=await sb.from('team_albums').delete().eq('id',cur.id); if(error) return toast(clean(error),true); if(paths.length) try{ await sb.storage.from('team-gallery').remove(paths); }catch(x){} cur=null; await load(); return drawAlbums(); }
-    const d=t.closest('[data-del]'); if(d){ e.stopPropagation(); const p=photos.find(x=>x.id===d.dataset.del); if(!confirm('Remove this photo?')) return; const {error}=await sb.from('team_photos').delete().eq('id',p.id); if(error) return toast(clean(error),true); try{ await sb.storage.from('team-gallery').remove([p.path]); }catch(x){} photos=photos.filter(x=>x.id!==p.id); return drawAlbum(); }
+    if(t.closest('[data-del-album]')){ if(!(await uiConfirm(`Delete the album "${cur.name}" and all ${photos.length} photos in it?`))) return; const paths=photos.map(p=>p.path); const {error}=await sb.from('team_albums').delete().eq('id',cur.id); if(error) return toast(clean(error),true); if(paths.length) try{ await sb.storage.from('team-gallery').remove(paths); }catch(x){} cur=null; await load(); return drawAlbums(); }
+    const d=t.closest('[data-del]'); if(d){ e.stopPropagation(); const p=photos.find(x=>x.id===d.dataset.del); if(!(await uiConfirm('Remove this photo?'))) return; const {error}=await sb.from('team_photos').delete().eq('id',p.id); if(error) return toast(clean(error),true); try{ await sb.storage.from('team-gallery').remove([p.path]); }catch(x){} photos=photos.filter(x=>x.id!==p.id); return drawAlbum(); }
     const ph=t.closest('.ph'); if(ph) lightbox(+ph.dataset.i);
     const al=t.closest('[data-album]'); if(al) openAlbum(albums.find(a=>a.id===al.dataset.album)); };
   el.addEventListener('change',e=>{ if(e.target.matches('[data-file]')&&e.target.files.length){ upload(e.target.files); e.target.value=''; } });
@@ -263,19 +263,19 @@ TeamHub.mountStore=async function(el, ctx){
     if(t.closest('[data-checkout]')) return checkout();
     const sent=t.closest('[data-sent]'); if(sent){ const k=sent.dataset.sent, box=sent.closest('details'); const method=k==='check'?box.querySelector('[data-sub]').value:k; sent.disabled=true;
       const {error}=await sb.rpc('store_report_payment',{p_order:sent.dataset.order,p_method:method,p_reference:box.querySelector('[data-ref]').value.trim()||null}); if(error){ toast(clean(error),true); sent.disabled=false; return; } await load(); return draw(); }
-    const cn=t.closest('[data-cancel]'); if(cn){ if(!confirm('Cancel this order?')) return; const {error}=await sb.rpc('store_cancel_order',{p_order:cn.dataset.cancel}); if(error) return toast(clean(error),true); await load(); return draw(); }
+    const cn=t.closest('[data-cancel]'); if(cn){ if(!(await uiConfirm('Cancel this order?'))) return; const {error}=await sb.rpc('store_cancel_order',{p_order:cn.dataset.cancel}); if(error) return toast(clean(error),true); await load(); return draw(); }
     if(t.closest('[data-new-item]')) return itemForm(null);
     const row=t.closest('[data-item]'); if(row&&view==='items'){ const it=items.find(i=>i.id===row.dataset.item);
       if(t.closest('[data-edit-item]')) return itemForm(it);
       if(t.closest('[data-hide-item]')){ const {error}=await sb.from('store_items').update({active:!it.active}).eq('id',it.id); if(error) return toast(clean(error),true); await load(); return draw(); }
-      if(t.closest('[data-del-item]')){ if(!confirm(`Delete "${it.name}"? Past orders keep their line items.`)) return; const {error}=await sb.from('store_items').delete().eq('id',it.id); if(error) return toast(clean(error),true); await load(); return draw(); } }
+      if(t.closest('[data-del-item]')){ if(!(await uiConfirm(`Delete "${it.name}"? Past orders keep their line items.`))) return; const {error}=await sb.from('store_items').delete().eq('id',it.id); if(error) return toast(clean(error),true); await load(); return draw(); } }
     if(t.closest('[data-csv]')) return csv();
     if(t.closest('[data-tally]')) return el.querySelector('[data-tallybox]').classList.toggle('hide');
     const orow=t.closest('tr[data-order]'); if(orow){ const o=orders.find(x=>x.id===orow.dataset.order); const st=t.closest('[data-st]');
-      if(st){ const s=st.dataset.st; let amt=null; if(s==='paid'){ const v=prompt(`Amount received for order #${o.order_no} (${money(o.total)} ordered):`,(+o.total).toFixed(2)); if(v===null) return; amt=+v; if(!(amt>=0)) return toast('Enter a number.',true); }
-        if(s==='cancelled'&&!confirm(`Cancel order #${o.order_no}?`)) return;
+      if(st){ const s=st.dataset.st; let amt=null; if(s==='paid'){ const v=(await uiPrompt(`Amount received for order #${o.order_no} (${money(o.total)} ordered):`,(+o.total).toFixed(2))); if(v===null) return; amt=+v; if(!(amt>=0)) return toast('Enter a number.',true); }
+        if(s==='cancelled'&&!(await uiConfirm(`Cancel order #${o.order_no}?`))) return;
         const {error}=await sb.rpc('store_update_order',{p_order:o.id,p_status:s,p_paid_amount:amt}); if(error) return toast(clean(error),true); await load(); return draw(); }
-      if(t.closest('[data-note]')){ const v=prompt(`Note to the parent on order #${o.order_no} (they see it):`,o.admin_note||''); if(v===null) return; const {error}=await sb.rpc('store_update_order',{p_order:o.id,p_status:o.status,p_admin_note:v}); if(error) return toast(clean(error),true); await load(); return draw(); } } };
+      if(t.closest('[data-note]')){ const v=(await uiPrompt(`Note to the parent on order #${o.order_no} (they see it):`,o.admin_note||'')); if(v===null) return; const {error}=await sb.rpc('store_update_order',{p_order:o.id,p_status:o.status,p_admin_note:v}); if(error) return toast(clean(error),true); await load(); return draw(); } } };
   el.addEventListener('change',e=>{ if(e.target.matches('[data-ofilt]')){ ofilt=e.target.value; draw(); } });
   try{ await load(); }catch(e){ el.innerHTML=`<p class="text-sm text-red-700">Couldn't load the store: ${esc(clean(e))}</p>`; return 'none'; }
   draw(); return 'on';
@@ -428,14 +428,14 @@ TeamHub.mountVolunteers=async function(el, ctx){
     if(r=t.closest('[data-edit]')) return dutyForm(D(r.dataset.edit));
     if(r=t.closest('[data-sched]')) return scheduleForm(D(r.dataset.sched));
     if(r=t.closest('[data-split]')){ const {error}=await sb.rpc('duty_split',{p_duty:r.dataset.split}); if(error) return toast(clean(error),true); toast('Split into Boys and Girls'); await load(); return draw(); }
-    if(r=t.closest('[data-del]')){ const d=D(r.dataset.del); if(!confirm(`Remove "${d.name}"?`)) return; const {error}=await sb.rpc('duty_delete',{p_id:d.id}); if(error) return toast(clean(error),true); await load(); return draw(); }
+    if(r=t.closest('[data-del]')){ const d=D(r.dataset.del); if(!(await uiConfirm(`Remove "${d.name}"?`))) return; const {error}=await sb.rpc('duty_delete',{p_id:d.id}); if(error) return toast(clean(error),true); await load(); return draw(); }
     if(r=t.closest('[data-claim]')){ const {error}=await sb.rpc('duty_claim',{p_duty:r.dataset.claim,p_team:team,p_take:true}); if(error) return toast(clean(error),true); toast(`${TEAM(team)} has it — now set up its sign-up list`); await load(); return draw(); }
-    if(r=t.closest('[data-release]')){ if(!confirm('Give this duty back? Anyone your team signed up for it comes off.')) return; const {error}=await sb.rpc('duty_claim',{p_duty:r.dataset.release,p_team:team,p_take:false}); if(error) return toast(clean(error),true); await load(); return draw(); }
+    if(r=t.closest('[data-release]')){ if(!(await uiConfirm('Give this duty back? Anyone your team signed up for it comes off.'))) return; const {error}=await sb.rpc('duty_claim',{p_duty:r.dataset.release,p_team:team,p_take:false}); if(error) return toast(clean(error),true); await load(); return draw(); }
     if(r=t.closest('[data-signup]')) return signup(D(r.dataset.signup),false,r.dataset.slot?S(r.dataset.slot):null);
     if(r=t.closest('[data-addp]')) return signup(D(r.dataset.addp),true,r.dataset.slot?S(r.dataset.slot):null);
     if(r=t.closest('[data-rmvol]')){ const {error}=await sb.rpc('volunteer_remove',{p_id:r.dataset.rmvol}); if(error) return toast(clean(error),true); await load(); draw(); document.dispatchEvent(new CustomEvent('th:volunteers')); return; } };
   el.addEventListener('change',async e=>{ if(e.target.matches('[data-meet]')){ meet=meets.find(m=>m.id===e.target.value); if(ctx.onMeet) ctx.onMeet(meet.id); await load(); draw(); }
-    if(e.target.matches('[data-assign]')){ const d=duties.find(x=>x.id===e.target.dataset.assign), t=e.target.value||null; if(d.team_code&&t!==d.team_code&&myVols(d).length&&!confirm(`Move "${d.name}" to ${t?TEAM(t):'open'}? The ${myVols(d).length} people signed up come off it.`)){ e.target.value=d.team_code||''; return; }
+    if(e.target.matches('[data-assign]')){ const d=duties.find(x=>x.id===e.target.dataset.assign), t=e.target.value||null; if(d.team_code&&t!==d.team_code&&myVols(d).length&&!(await uiConfirm(`Move "${d.name}" to ${t?TEAM(t):'open'}? The ${myVols(d).length} people signed up come off it.`))){ e.target.value=d.team_code||''; return; }
       const {error}=await sb.rpc('duty_save',{p_id:d.id,p_meet:meet.id,p_name:d.name,p_category:d.category,p_slots:d.slots,p_team:t,p_time:d.time_note,p_notes:d.notes,p_host_only:d.host_only&&t===meet.host_team_code,p_sort:d.sort_order,p_gender:d.gender||null}); if(error){ toast(clean(error),true); } await load(); draw(); } });
   // keep the board fresh while it's open (another team may take a duty)
   timer=setInterval(async()=>{ if(!document.body.contains(el)){ clearInterval(timer); return; } if(document.hidden||document.getElementById('thModal')) return; try{ await load(); draw(); }catch(e){} },60000);

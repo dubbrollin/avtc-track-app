@@ -7,7 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=b3">
-<script src="theme.js?v=b3"></script>
+<script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script><script src="shared.js"></script>
 <style>
@@ -261,14 +261,14 @@ function renderSched(){
       <td><button class="btn-sm border bg-white" data-del="${r.id}">✕</button></td></tr>`).join('')||'<tr><td colspan="8" class="text-sm text-gray-500 p-3">No events yet.</td></tr>'}</table></div>`;
   $('pane').querySelectorAll('[data-f]').forEach(el=>el.onchange=async()=>{ const id=el.closest('tr').dataset.id, f=el.dataset.f;
     if(f==='time') await saveRow(id,{start_at:el.value?laToIso(meet.meet_date,el.value):null}); else await saveRow(id,{[f]:el.value||null}); el.closest('tr').classList.toggle('notime',!(sched.find(x=>x.id===id).start_at&&sched.find(x=>x.id===id).scheme_id)); });
-  $('pane').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{ if(!confirm('Delete this event and its call marks?')) return; try{ await db(sb.from('meet_schedule').delete().eq('id',b.dataset.del)); await loadAll(); renderSched(); }catch(e){ flash(e.message,true); } });
+  $('pane').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{ if(!(await uiConfirm('Delete this event and its call marks?'))) return; try{ await db(sb.from('meet_schedule').delete().eq('id',b.dataset.del)); await loadAll(); renderSched(); }catch(e){ flash(e.message,true); } });
   $('addEv').onclick=async()=>{ try{ await db(sb.from('meet_schedule').insert({meet_id:MEET_ID,name:'New event',scheme_id:schemes[0]?.id,sort:sched.length,updated_by:user.email})); await loadAll(); renderSched(); }catch(e){ flash(e.message,true); } };
-  $('shiftBtn').onclick=async()=>{ const from=prompt('Shift every event at or after which start time? (e.g. 10:30 AM)'); if(!from) return; const m=parseTime(from); if(!m) return flash('Could not read that time.',true);
-    const mins=parseInt(prompt('Move them how many minutes? (+ later, − earlier)','15'),10); if(!mins) return;
+  $('shiftBtn').onclick=async()=>{ const from=(await uiPrompt('Shift every event at or after which start time? (e.g. 10:30 AM)')); if(!from) return; const m=parseTime(from); if(!m) return flash('Could not read that time.',true);
+    const mins=parseInt((await uiPrompt('Move them how many minutes? (+ later, − earlier)','15')),10); if(!mins) return;
     const base=laToIso(meet.meet_date,m), mv=sched.filter(r=>r.start_at&&r.start_at>=base);
     try{ for(const r of mv) await db(sb.from('meet_schedule').update({start_at:new Date(new Date(r.start_at).getTime()+mins*60000).toISOString(),updated_at:new Date().toISOString(),updated_by:user.email}).eq('id',r.id));
       await loadAll(); renderSched(); flash(`${mv.length} event${mv.length===1?'':'s'} moved ${mins} min.`); }catch(e){ flash(e.message,true); } };
-  $('resetBtn').onclick=async()=>{ if(!confirm('Clear every call mark on this meet so calls can run again?')) return; try{ await db(sb.from('meet_call_marks').delete().eq('meet_id',MEET_ID)); alerted=new Set(); sessionStorage.removeItem('cr_alerted'); await loadAll(); flash('Call marks cleared.'); }catch(e){ flash(e.message,true); } };
+  $('resetBtn').onclick=async()=>{ if(!(await uiConfirm('Clear every call mark on this meet so calls can run again?'))) return; try{ await db(sb.from('meet_call_marks').delete().eq('meet_id',MEET_ID)); alerted=new Set(); sessionStorage.removeItem('cr_alerted'); await loadAll(); flash('Call marks cleared.'); }catch(e){ flash(e.message,true); } };
   $('impBtn').onclick=()=>$('impBox').classList.toggle('hidden');
   $('linkBtn')&&($('linkBtn').onclick=async()=>{ let n=0; const miss=[]; try{ for(const r of sched.filter(r=>!r.meet_event_id)){ const id=matchEvent(r.name); if(id){ await db(sb.from('meet_schedule').update({meet_event_id:id,updated_at:new Date().toISOString(),updated_by:user.email}).eq('id',r.id)); n++; } else miss.push(r.name); }
       await loadAll(); renderSched(); flash(`${n} event${n===1?'':'s'} linked.`+(miss.length?` ${miss.length} could not be matched for sure: pick them by hand (${miss.slice(0,3).join(', ')}${miss.length>3?'...':''}).`:''),!n&&miss.length>0); }catch(e){ flash(e.message,true); } });
@@ -285,7 +285,7 @@ let impRows=[];
 function previewImport(){ impRows=parseProgram($('impTxt').value); const el=$('impPrev');
   if(!impRows.length){ el.innerHTML='<div class="text-sm text-red-700">No lines with a time were found. Each line needs a start time like 9:00 AM.</div>'; return; }
   el.innerHTML=`<div class="text-sm mb-1"><b>${impRows.length}</b> events found. Check them, then import.</div><div class="overflow-x-auto border rounded p-1 max-h-60 overflow-y-auto text-sm">${impRows.map(r=>`<div>${esc(fmtTime(laToIso(meet.meet_date,r.hm)))} · ${r.ev_no?'Ev '+esc(r.ev_no)+' · ':''}${esc(r.name)}</div>`).join('')}</div><button class="btn-sm bg-green-600 text-white mt-2" id="impDo">Import ${impRows.length} events</button>`;
-  $('impDo').onclick=async()=>{ try{ if($('impReplace').checked){ if(!confirm('Replace ALL current events (and their call marks) on this meet?')) return; await db(sb.from('meet_schedule').delete().eq('meet_id',MEET_ID)); }
+  $('impDo').onclick=async()=>{ try{ if($('impReplace').checked){ if(!(await uiConfirm('Replace ALL current events (and their call marks) on this meet?'))) return; await db(sb.from('meet_schedule').delete().eq('meet_id',MEET_ID)); }
     const rows=impRows.map((r,i)=>({meet_id:MEET_ID,ev_no:r.ev_no||null,name:r.name,start_at:laToIso(meet.meet_date,r.hm),scheme_id:$('impScheme').value||null,sort:i,updated_by:user.email,...(linksReady?{meet_event_id:matchEvent(r.name)}:{})}));
     await db(sb.from('meet_schedule').insert(rows)); await loadAll(); renderSched(); flash(rows.length+' events imported.'); }catch(e){ flash(e.message,true); } }; }
 
@@ -303,7 +303,7 @@ function renderSchemes(){
       try{ await db(sb.from('call_schemes').update({calls}).eq('id',s.id)); s.calls=calls; }catch(e){ flash(e.message,true); } };
     card.querySelectorAll('input').forEach(i=>i.onchange=save);
     card.querySelector('[data-sadd]')?.addEventListener('click',async()=>{ s.calls=[...s.calls,{label:'New call',minutes:5}]; await db(sb.from('call_schemes').update({calls:s.calls}).eq('id',s.id)); renderSchemes(); }); });
-  $('pane').querySelectorAll('[data-sdel]').forEach(b=>b.onclick=async()=>{ if(!confirm('Delete this scheme? Events using it will have no calls until you pick another.')) return; try{ await db(sb.from('call_schemes').delete().eq('id',b.dataset.sdel)); await loadAll(); renderSchemes(); }catch(e){ flash(e.message,true); } }); }
+  $('pane').querySelectorAll('[data-sdel]').forEach(b=>b.onclick=async()=>{ if(!(await uiConfirm('Delete this scheme? Events using it will have no calls until you pick another.'))) return; try{ await db(sb.from('call_schemes').delete().eq('id',b.dataset.sdel)); await loadAll(); renderSchemes(); }catch(e){ flash(e.message,true); } }); }
 
 // ---------- sign-in ----------
 window.mountLoginWidget(sb,$('loginWidget'),{});

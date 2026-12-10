@@ -296,7 +296,7 @@ window.clearRoleFlags=function(){ try{ ['vyc_admin','vyc_team_admin','vyc_timer'
 // ---- Download a meet's Meet Manager backup (private bucket meet-backups) under its original file name.
 window.downloadMeetBackup = async function(sb, path, name){
   const {data,error}=await sb.storage.from('meet-backups').createSignedUrl(path,300,{download:name||true});
-  if(error||!data){ alert('Could not download the backup: '+(error?error.message:'no link')); return; }
+  if(error||!data){ (await uiAlert('Could not download the backup: '+(error?error.message:'no link'))); return; }
   const a=document.createElement('a'); a.href=data.signedUrl; a.download=name||''; document.body.appendChild(a); a.click(); a.remove();
 };
 // ---- "Meet Manager backups" card (Coach Dashboard): every meet backup this coach's team can download, any season, newest first.

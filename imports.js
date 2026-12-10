@@ -5,7 +5,7 @@
 // Parent Dashboard: "Finish registration" list + "Got a code from your team?" box (parent.html?code=XXXXXX fills it in).
 (function(){
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const toast=(m,bad)=>{ if(window.toast) return window.toast(m,bad); alert(m); };
+const toast=(m,bad)=>{ if(window.toast) return window.toast(m,bad); (window.uiAlert||alert)(m); };
 const teamName=c=>((window.VYC_TEAMS||[]).find(t=>t.code===c)||{}).name||c;
 
 // ---------- reading files ----------
@@ -158,10 +158,10 @@ window.mountAthleteImport=async function(el, ctx){
         <div class="text-xs mt-1">${kids.map(k=>`<span class="mr-3">${esc(k.first_name)} <a href="#" class="text-red-700 underline" data-rm="${esc(k.id)}" data-name="${esc(k.first_name+' '+k.last_name)}">remove</a></span>`).join('')}</div></div>`).join('')}
       ${done.length?`<details class="mt-2"><summary class="cursor-pointer text-xs font-semibold">Finished by parents (${done.length}) — now on your roster for review</summary><ul class="text-xs mt-1">${done.map(x=>`<li>${esc(x.first_name)} ${esc(x.last_name)} — ${esc(new Date(x.completed_at).toLocaleDateString())}</li>`).join('')}</ul></details>`:''}`;
     box.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{ const c=b.dataset.copy, txt=message(c,fam[c]);
-      try{ await navigator.clipboard.writeText(txt); b.textContent='Copied ✓'; setTimeout(()=>b.textContent='Copy message',2000); }catch(e){ prompt('Copy this message:',txt); } });
-    box.querySelectorAll('[data-rm]').forEach(a=>a.onclick=async e=>{ e.preventDefault(); if(!confirm(`Take ${a.dataset.name} off the import list? (Nothing on your roster changes.)`)) return;
+      try{ await navigator.clipboard.writeText(txt); b.textContent='Copied ✓'; setTimeout(()=>b.textContent='Copy message',2000); }catch(e){ (await uiPrompt('Copy this message:',txt)); } });
+    box.querySelectorAll('[data-rm]').forEach(a=>a.onclick=async e=>{ e.preventDefault(); if(!(await uiConfirm(`Take ${a.dataset.name} off the import list? (Nothing on your roster changes.)`))) return;
       const {error}=await sb.rpc('import_remove',{p_id:a.dataset.rm}); if(error) return toast(error.message,true); list(); });
-    box.querySelectorAll('[data-email]').forEach(a=>a.onclick=async e=>{ e.preventDefault(); const v=prompt('Parent email (they can then just sign in with it — no code needed):'); if(v==null) return;
+    box.querySelectorAll('[data-email]').forEach(a=>a.onclick=async e=>{ e.preventDefault(); const v=(await uiPrompt('Parent email (they can then just sign in with it — no code needed):')); if(v==null) return;
       if(v.trim()&&!/^\S+@\S+\.\S+$/.test(v.trim())) return toast('That doesn\'t look like an email.',true);
       const kid=waiting.find(k=>k.id===a.dataset.email); for(const k of fam[kid.family_code]){ const {error}=await sb.rpc('import_set_email',{p_id:k.id,p_email:v.trim()}); if(error) return toast(error.message,true); } list(); });
     const csv=box.querySelector('#impCsv'); if(csv) csv.onclick=e=>{ e.preventDefault();

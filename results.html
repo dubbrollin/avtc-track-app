@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=b3">
-<script src="theme.js?v=b3"></script>
+<script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="config.js"></script><script src="shared.js"></script><script src="events.js"></script><script src="results.js"></script><script src="league-records.js"></script>
@@ -510,7 +510,7 @@ function renderAthleteSearch(q){
     :'<p class="text-gray-500">No one by that name in this meet.</p>';
 }
 $('mvPdf').onclick=async()=>{
-  if(!lastGroups.length) return alert('Nothing to put in a PDF yet.');
+  if(!lastGroups.length) return (await uiAlert('Nothing to put in a PDF yet.'));
   const title=`${curMeet.name} - ${fmtDate(curMeet.meet_date)} - ${meetLive?'Live Results (unofficial)':'Results'}`;
   const bits=[ $('mvDiv').value, $('mvGen').value?genLabel($('mvGen').value):'' ].filter(Boolean);
   const bytes=await window.resultsPdf(lastGroups,{title, subtitle:bits.length?bits.join('  |  '):'All divisions, boys & girls'});
@@ -518,7 +518,7 @@ $('mvPdf').onclick=async()=>{
   a.download=title.replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.pdf'; a.click();
 };
 $('pdfBtn').onclick=async()=>{
-  if(!lastGroups.length) return alert('Nothing to put in a PDF yet — change the filters first.');
+  if(!lastGroups.length) return (await uiAlert('Nothing to put in a PDF yet — change the filters first.'));
   const title = mode==='records' ? 'All-Time Records' : 'Season Rankings';
   const bits=[ $('div').value, $('gen').value?($('gen').value==='Boy'?'Boys':'Girls'):'', $('evt').value, $('conf').value?$('conf').value+'ern League':'' ].filter(Boolean);
   const bytes=await window.resultsPdf(lastGroups,{title, subtitle:bits.length?bits.join('  |  '):'All divisions, boys & girls'});

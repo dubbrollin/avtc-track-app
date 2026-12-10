@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=b3">
-<script src="theme.js?v=b3"></script>
+<script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script src="shared.js"></script><script src="team-admin-panels.js"></script><script src="messenger.js"></script>
@@ -272,9 +272,9 @@ document.addEventListener('click',async e=>{ const b=e.target.closest('#presCard
   const k=b.dataset.vpos, P=VU_POS[k], act=b.dataset.vpact; let email=b.dataset.email;
   if(act==='pick'){ email=document.querySelector(`#presCard select[data-vpick="${k}"]`).value; if(!email){ toast('Choose a person first.',true); return; } }
   const c=vuCoaches.find(x=>x.email===email); if(!c) return; const nm=c.first_name+' '+c.last_name;
-  if(act==='remove'){ if(!confirm(`Remove ${nm} as ${P.plain}?`)) return; if(await run(sb.from('vus_coaches').update({[P.col]:null}).eq('email',email),'Removed')) paintVuPresidents(); return; }
+  if(act==='remove'){ if(!(await uiConfirm(`Remove ${nm} as ${P.plain}?`))) return; if(await run(sb.from('vus_coaches').update({[P.col]:null}).eq('email',email),'Removed')) paintVuPresidents(); return; }
   const cur=vuCoaches.find(x=>x[P.col]===SEASON&&x.email!==email);
-  if(!confirm(`Make ${nm} the ${P.plain} for the ${SEASON} season?${cur?`\n\nThis replaces ${cur.first_name} ${cur.last_name}.`:''}${c.approved?'':'\n\nThis also approves them as a Valley United coach.'}\n\nThey'll be able to write the ${P.sport} homepage.`)) return;
+  if(!(await uiConfirm(`Make ${nm} the ${P.plain} for the ${SEASON} season?${cur?`\n\nThis replaces ${cur.first_name} ${cur.last_name}.`:''}${c.approved?'':'\n\nThis also approves them as a Valley United coach.'}\n\nThey'll be able to write the ${P.sport} homepage.`))) return;
   if(cur&&!await run(sb.from('vus_coaches').update({[P.col]:null}).eq('email',cur.email))) return;
   const patch={[P.col]:SEASON}; if(!c.approved) patch.approved=true;
   if(await run(sb.from('vus_coaches').update(patch).eq('email',email),`${nm} is now the ${P.plain}`)) paintVuPresidents();
@@ -285,11 +285,11 @@ if(act==='saveExp'){ const v=document.querySelector(`#presCard input[data-exp="$
 let email=b.dataset.email; if(act==='pick'){ email=document.querySelector(`#presCard select[data-pick="${pos}"]`).value; if(!email){ toast('Choose a person first.',true); return; } }
 const c=coaches.find(x=>x.email===email); if(!c) return;
 if(act==='dismiss'){ if(await run(sb.from('coaches').update({requested_president_conference:null}).eq('email',email),'Request dismissed')){ c.requested_president_conference=null; paintPresidents(); } return; }
-if(act==='remove'){ if(!confirm(`Remove ${fullName(c)} as ${P.title}?`)) return;
+if(act==='remove'){ if(!(await uiConfirm(`Remove ${fullName(c)} as ${P.title}?`))) return;
   const patch=posPatch(pos,false); if(await run(sb.from('coaches').update(patch).eq('email',email),'Removed')){ Object.assign(c,patch); paintPresidents(); drawPeople(); } return; }
 // confirm / pick: make them THE holder of `pos` for this season (replacing anyone else).
 const cur=coaches.find(x=>holds(x,pos)===SEASON&&x.email!==email);
-if(!confirm(`Make ${fullName(c)} the ${P.title} for the ${SEASON} season?${cur?`\n\nThis replaces ${fullName(cur)}.`:''}\n\nThis person ${P.what}.`)) return;
+if(!(await uiConfirm(`Make ${fullName(c)} the ${P.title} for the ${SEASON} season?${cur?`\n\nThis replaces ${fullName(cur)}.`:''}\n\nThis person ${P.what}.`))) return;
 if(cur){ const off=posPatch(pos,false); if(!await run(sb.from('coaches').update(off).eq('email',cur.email))) return; Object.assign(cur,off); }
 const patch={...posPatch(pos,true),requested_president_conference:null,approved:true};
 if(await run(sb.from('coaches').update(patch).eq('email',email),`${fullName(c)} is now the ${P.title}`)){ Object.assign(c,patch); paintPresidents(); drawPeople(); }
@@ -299,7 +299,7 @@ const email=$('saEmail').value.trim().toLowerCase(), first=$('saFirst').value.tr
 if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ toast('Enter a valid email address.',true); return; }
 const existing=coaches.find(c=>c.email.toLowerCase()===email);
 if(existing&&existing.is_admin){ toast(`${email} is already a site admin.`); return; }
-if(!confirm(`Make ${first||email} a SITE ADMIN? They will be able to see and change everything on every team.`)) return;
+if(!(await uiConfirm(`Make ${first||email} a SITE ADMIN? They will be able to see and change everything on every team.`))) return;
 const ok=existing
 ? await run(sb.from('coaches').update({is_admin:true,approved:true}).eq('email',existing.email),'Site admin added')
 : await run(sb.from('coaches').insert({email,first_name:first,last_name:last,approved:true,is_admin:true,season_year:CFG.SEASON_YEAR}),'Site admin added');
@@ -349,7 +349,7 @@ const msg={site:`Make ${nm} a SITE ADMIN? They will be able to see and change ev
   team:`Make ${nm} a TEAM ADMIN for ${teamName(c.team_code)}? They'll see private registration details and can approve coaches for that team only.${c.is_admin?' (This removes their site-admin access.)':''}`,
   regular:`Remove all admin access from ${nm}? They keep their regular coach access.`}[to];
 if(to==='team'&&!c.team_code){ toast('Pick their team first (Team column) — a team admin needs a team.',true); sel.value=from; return; }
-if(!confirm(msg)){ sel.value=from; return; }
+if(!(await uiConfirm(msg))){ sel.value=from; return; }
 const patch=to==='site'?{is_admin:true,approved:true}:to==='team'?{is_admin:false,team_admin:true,approved:true}:{is_admin:false,team_admin:false};
 if(!SITE) delete patch.is_admin;
 if(await run(sb.from('coaches').update(patch).eq('email',email),'Access updated')){ Object.assign(c,patch); drawPeople(); } else sel.value=from;
@@ -389,15 +389,15 @@ if(b.dataset.act==='edit'||b.dataset.act==='editSave'||b.dataset.act==='editCanc
   return; } const email=b.closest('tr').dataset.id, c=coaches.find(x=>x.email===email); const act=b.dataset.act;
 const nm=(c.first_name||c.name||c.email);
 if(act==='usatf'){ b.disabled=true; b.textContent='Checking…'; if(await checkUsatf(c)) toast(`${nm}: ${({verified:'USATF background screen verified',not_current:'not on the Safe Sport list',not_found:'not found on USATF lists',error:'check failed'})[c.usatf_registry_status]||c.usatf_registry_status}`); drawPeople(); return; }
-if(act==='approve'||act==='revoke'){ if(act==='revoke'&&!confirm(`Revoke access for ${nm}? They will lose the Coach Dashboard until approved again.`)) return;
+if(act==='approve'||act==='revoke'){ if(act==='revoke'&&!(await uiConfirm(`Revoke access for ${nm}? They will lose the Coach Dashboard until approved again.`))) return;
 if(await run(sb.from('coaches').update({approved:act==='approve'}).eq('email',email),act==='approve'?'Approved':'Access revoked')){ c.approved=act==='approve'; paintPeople(); } }
-if(act==='tadmin'){ if(!confirm(c.team_admin?`Remove team-admin access from ${nm}?`:`Make ${nm} a TEAM ADMIN for ${teamName(c.team_code)}? They'll see private registration details and can approve coaches for that team.`)) return;
+if(act==='tadmin'){ if(!(await uiConfirm(c.team_admin?`Remove team-admin access from ${nm}?`:`Make ${nm} a TEAM ADMIN for ${teamName(c.team_code)}? They'll see private registration details and can approve coaches for that team.`))) return;
 const patch={team_admin:!c.team_admin}; if(!c.team_admin) patch.approved=true; if(await run(sb.from('coaches').update(patch).eq('email',email),'Saved')){ Object.assign(c,patch); paintPeople(); } }
 if(act==='admin'){ if(c.email.toLowerCase()===me.email.toLowerCase()&&c.is_admin){ toast("You can't remove your own admin access — ask another site admin.",true); return; }
-if(!confirm(c.is_admin?`Remove site-admin access from ${nm}?`:`Make ${nm} a SITE ADMIN? They will be able to see and change everything on every team.`)) return;
+if(!(await uiConfirm(c.is_admin?`Remove site-admin access from ${nm}?`:`Make ${nm} a SITE ADMIN? They will be able to see and change everything on every team.`))) return;
 const patch={is_admin:!c.is_admin}; if(!c.is_admin) patch.approved=true; if(await run(sb.from('coaches').update(patch).eq('email',email),'Saved')){ Object.assign(c,patch); paintPeople(); } }
 if(act==='del'){ if(c.email.toLowerCase()===me.email.toLowerCase()){ toast("You can't delete yourself.",true); return; }
-if(!confirm(`Permanently delete the coach record for ${nm} (${c.email})? This can't be undone. (To just remove access, use Revoke.)`)) return;
+if(!(await uiConfirm(`Permanently delete the coach record for ${nm} (${c.email})? This can't be undone. (To just remove access, use Revoke.)`))) return;
 if(await run(sb.from('coaches').delete().eq('email',email),'Deleted')){ coaches=coaches.filter(x=>x!==c); paintPeople(); } }
 });
 
@@ -438,10 +438,10 @@ document.addEventListener('click',async e=>{
 const b=e.target.closest('#aBody button'); if(!b) return; const id=b.closest('tr').dataset.id; const r=aRows.find(x=>x.id===id);
 if(b.dataset.act==='edit') return editAthlete(id,()=>aLoad(true));
 if(!canDelete(r)){ // not allowed to delete directly: ask the conference president
-  const reason=prompt(`Ask the ${CONF_NAME[teamConf(r.team_code)]||''} Conference President to delete ${r.first_name} ${r.last_name}?\n\nWhy? (the president sees this)`); if(reason===null) return;
+  const reason=(await uiPrompt(`Ask the ${CONF_NAME[teamConf(r.team_code)]||''} Conference President to delete ${r.first_name} ${r.last_name}?\n\nWhy? (the president sees this)`)); if(reason===null) return;
   const {error}=await sb.rpc('request_athlete_change',{p_reg:id,p_kind:'delete',p_changes:{},p_reason:reason}); if(error){ toast(error.message,true); return; }
   toast('Sent to the Conference President for approval'); refreshCertBadge(); return; }
-if(!confirm(`Delete ${r.first_name} ${r.last_name} permanently, including their meet entries and uploaded birth certificate? Their past results stay but are unlinked. This can't be undone.`)) return;
+if(!(await uiConfirm(`Delete ${r.first_name} ${r.last_name} permanently, including their meet entries and uploaded birth certificate? Their past results stay but are unlinked. This can't be undone.`))) return;
 if(await deleteAthletes([id])){ toast('Deleted'); aRows=aRows.filter(x=>x.id!==id); aTotal--; aLoad(true); }
 });
 // Site admins: any athlete. Team admins: own team, not certified yet. Presidents: their conference. (Database enforces the same.)
@@ -569,34 +569,34 @@ $('cBody').innerHTML=L.map(r=>{ const mine=isPresFor(r.team_code); return `<tr d
 async function addLatePass(){
 const first=$('lpFirst').value.trim(), last=$('lpLast').value.trim(), team=$('lpTeam').value, exp=$('lpExp').value;
 if(!first||!last||!exp){ toast('Enter the athlete\'s first and last name and a date.',true); return; }
-if(!confirm(`Ask the Commissioner to allow ${first} ${last} to register late for ${teamName(team)}, until ${fmtD(exp)}?`)) return;
+if(!(await uiConfirm(`Ask the Commissioner to allow ${first} ${last} to register late for ${teamName(team)}, until ${fmtD(exp)}?`))) return;
 if(await run(sb.from('late_registration_passes').insert({season_year:SEASON,team_code:team,conference:PRES,athlete_first:first,athlete_last:last,expires_on:exp,note:$('lpNote').value.trim()||null,created_by:me.email.toLowerCase()}),'Late pass requested — waiting for the Commissioner')) paintCert();
 }
 document.addEventListener('click',async e=>{
 const b=e.target.closest('#pane button[data-act]'); if(!b||tab!=='cert') return; const act=b.dataset.act;
 if(act==='certAll'){ const code=b.closest('tr').dataset.team, L=cRows.filter(r=>r.team_code===code&&r.status==='reviewed');
-  if(!confirm(`Certify all ${L.length} team-reviewed athletes on ${teamName(code)}? They become eligible for meets and final competition numbers.`)) return;
+  if(!(await uiConfirm(`Certify all ${L.length} team-reviewed athletes on ${teamName(code)}? They become eligible for meets and final competition numbers.`))) return;
   for(let i=0;i<L.length;i+=100){ if(!await run(sb.from('registrations').update({status:'verified'}).in('id',L.slice(i,i+100).map(r=>r.id)))) return; }
   toast(`Certified ${L.length} athletes`); return paintCert(); }
-if(act==='lpRevoke'){ const id=b.closest('tr').dataset.id; if(!confirm('Revoke this late pass?')) return; if(await run(sb.from('late_registration_passes').update({revoked:true}).eq('id',id),'Revoked')) paintCert(); return; }
-if(act==='lpApprove'){ const id=b.closest('tr').dataset.id, p=cPasses.find(x=>x.id===id); if(!confirm(`Approve the late addition of ${p.athlete_first} ${p.athlete_last} to ${teamName(p.team_code)}? The family can then register until ${fmtD(p.expires_on)}.`)) return; if(await run(sb.from('late_registration_passes').update({status:'approved'}).eq('id',id),'Approved — the family can register now')) paintCert(); return; }
-if(act==='lpDecline'){ const id=b.closest('tr').dataset.id; const note=prompt('Decline this late pass. Reason (the president sees this):'); if(note===null) return; if(await run(sb.from('late_registration_passes').update({status:'declined',decision_note:note||null}).eq('id',id),'Declined')) paintCert(); return; }
+if(act==='lpRevoke'){ const id=b.closest('tr').dataset.id; if(!(await uiConfirm('Revoke this late pass?'))) return; if(await run(sb.from('late_registration_passes').update({revoked:true}).eq('id',id),'Revoked')) paintCert(); return; }
+if(act==='lpApprove'){ const id=b.closest('tr').dataset.id, p=cPasses.find(x=>x.id===id); if(!(await uiConfirm(`Approve the late addition of ${p.athlete_first} ${p.athlete_last} to ${teamName(p.team_code)}? The family can then register until ${fmtD(p.expires_on)}.`))) return; if(await run(sb.from('late_registration_passes').update({status:'approved'}).eq('id',id),'Approved — the family can register now')) paintCert(); return; }
+if(act==='lpDecline'){ const id=b.closest('tr').dataset.id; const note=(await uiPrompt('Decline this late pass. Reason (the president sees this):')); if(note===null) return; if(await run(sb.from('late_registration_passes').update({status:'declined',decision_note:note||null}).eq('id',id),'Declined')) paintCert(); return; }
 const rq=b.closest('[data-req]');
 if(rq){ const id=rq.dataset.req;
-  if(act==='reqYes'){ if(!confirm('Approve this change? It is applied to the athlete right away.')) return; const {error}=await sb.rpc('decide_athlete_change',{p_id:id,p_approve:true,p_note:null}); if(error){ toast(error.message,true); return; } toast('Approved and applied'); return paintCert(); }
-  if(act==='reqNo'){ const note=prompt('Decline this request. Reason (the site admin sees this):'); if(note===null) return; const {error}=await sb.rpc('decide_athlete_change',{p_id:id,p_approve:false,p_note:note}); if(error){ toast(error.message,true); return; } toast('Declined'); return paintCert(); }
-  if(act==='reqCancel'){ if(!confirm('Withdraw this request?')) return; const {error}=await sb.rpc('cancel_athlete_change',{p_id:id}); if(error){ toast(error.message,true); return; } toast('Withdrawn'); return paintCert(); }
+  if(act==='reqYes'){ if(!(await uiConfirm('Approve this change? It is applied to the athlete right away.'))) return; const {error}=await sb.rpc('decide_athlete_change',{p_id:id,p_approve:true,p_note:null}); if(error){ toast(error.message,true); return; } toast('Approved and applied'); return paintCert(); }
+  if(act==='reqNo'){ const note=(await uiPrompt('Decline this request. Reason (the site admin sees this):')); if(note===null) return; const {error}=await sb.rpc('decide_athlete_change',{p_id:id,p_approve:false,p_note:note}); if(error){ toast(error.message,true); return; } toast('Declined'); return paintCert(); }
+  if(act==='reqCancel'){ if(!(await uiConfirm('Withdraw this request?'))) return; const {error}=await sb.rpc('cancel_athlete_change',{p_id:id}); if(error){ toast(error.message,true); return; } toast('Withdrawn'); return paintCert(); }
 }
 const tr=b.closest('tr[data-id]'); if(!tr) return; const r=cRows.find(x=>x.id===tr.dataset.id); if(!r) return;
 if(act==='edit') return editAthlete(r.id,paintCert);
 if(act==='proof'){ const box=tr.querySelector('.proofBox'); if(box.innerHTML){ box.innerHTML=''; return; }
   const {data,error}=await sb.storage.from('proof-of-birth').createSignedUrl(r.proof_path,300); if(error){ toast('Could not open file: '+error.message,true); return; }
   box.innerHTML=r.proof_path.toLowerCase().endsWith('.pdf')?`<iframe src="${data.signedUrl}" title="proof of birth" class="rounded border bg-white" style="width:100%;min-width:min(520px,80vw);height:70vh"></iframe>`:`<img src="${data.signedUrl}" class="max-h-72 rounded border mt-1" alt="proof of birth">`; return; }
-if(act==='cert'){ if(r.status!=='reviewed'&&!confirm(`${r.first_name} ${r.last_name} hasn't been team reviewed yet (${STATUS_LABEL[r.status]}). Certify anyway?`)) return;
+if(act==='cert'){ if(r.status!=='reviewed'&&!(await uiConfirm(`${r.first_name} ${r.last_name} hasn't been team reviewed yet (${STATUS_LABEL[r.status]}). Certify anyway?`))) return;
   if(cRows.some(x=>x.id!==r.id&&x.status==='rejected'&&x.team_code!==r.team_code&&x.dob===r.dob&&(x.first_name+x.last_name).toLowerCase()===(r.first_name+r.last_name).toLowerCase())){ toast('Bylaws III.C.2: this athlete was dropped by another VYC team this season and can\'t be certified again this season.',true); return; }
-  if(r.proof_path&&r.dob_check_status!=='match'&&!confirm(`The automatic ID check did not come back as a match (${r.dob_check_status}). Have you compared the birth certificate by eye? Certify anyway?`)) return;
+  if(r.proof_path&&r.dob_check_status!=='match'&&!(await uiConfirm(`The automatic ID check did not come back as a match (${r.dob_check_status}). Have you compared the birth certificate by eye? Certify anyway?`))) return;
   if(await run(sb.from('registrations').update({status:'verified'}).eq('id',r.id),'Certified')){ r.status='verified'; r.verified_by=me.email; drawCert(); } return; }
-if(act==='uncert'){ if(!confirm(`Undo the certification for ${r.first_name} ${r.last_name}? They go back to "Team reviewed" and can't be entered in meets until certified again.`)) return;
+if(act==='uncert'){ if(!(await uiConfirm(`Undo the certification for ${r.first_name} ${r.last_name}? They go back to "Team reviewed" and can't be entered in meets until certified again.`))) return;
   if(await run(sb.from('registrations').update({status:'reviewed'}).eq('id',r.id),'Certification removed')){ r.status='reviewed'; r.verified_by=null; drawCert(); } }
 });
 
@@ -647,14 +647,14 @@ $('cBody').innerHTML=rows.map(c=>{ const canAnswer=SITE||c.from_team===MYTEAM, c
 }
 document.addEventListener('click',async e=>{
 const b=e.target.closest('#cBody button'); if(!b) return; const tr=b.closest('tr'), id=tr.dataset.id, c=clr.find(x=>x.id===id);
-if(b.dataset.act==='join'){ if(!confirm(`${teamName(c.to_team)} gives written approval to accept ${c.athlete_first} ${c.athlete_last}?`)) return;
+if(b.dataset.act==='join'){ if(!(await uiConfirm(`${teamName(c.to_team)} gives written approval to accept ${c.athlete_first} ${c.athlete_last}?`))) return;
   if(await run(sb.from('transfer_clearances').update({to_team_approved_at:new Date().toISOString()}).eq('id',id),'Joining team approved')){ Object.assign(c,{to_team_approved_at:new Date().toISOString(),to_team_approved_by:me.email}); drawClearances(); } return; }
-if(b.dataset.act==='comm'){ const n=prompt(`Commissioner approval for ${c.athlete_first} ${c.athlete_last}'s transfer from ${teamName(c.from_team)} to ${teamName(c.to_team)}.${c.vus?'\n\nThis athlete ran for Valley United — your approval also waives the post-season rule (IV.A.3.a) if it applies.':''}\n\nNote (optional):`); if(n===null) return;
+if(b.dataset.act==='comm'){ const n=(await uiPrompt(`Commissioner approval for ${c.athlete_first} ${c.athlete_last}'s transfer from ${teamName(c.from_team)} to ${teamName(c.to_team)}.${c.vus?'\n\nThis athlete ran for Valley United — your approval also waives the post-season rule (IV.A.3.a) if it applies.':''}\n\nNote (optional):`)); if(n===null) return;
   if(await run(sb.from('transfer_clearances').update({commissioner_approved_at:new Date().toISOString(),commissioner_note:n||null}).eq('id',id),'Commissioner approved')){ Object.assign(c,{commissioner_approved_at:new Date().toISOString(),commissioner_approved_by:me.email,commissioner_note:n||null}); drawClearances(); } return; }
 const note=(tr.querySelector('[data-f=note]')||{value:''}).value.trim()||null, status=b.dataset.act;
 if(status==='owes_fees'&&!note){ toast('Type the issue in the note box first so the new team knows.',true); return; }
-if(status==='not_same'&&!confirm(`Confirm ${c.athlete_first} ${c.athlete_last} (registering with ${teamName(c.to_team)}) is NOT the same athlete as the one on ${teamName(c.from_team)}?`)) return;
-if(status==='cleared'&&!confirm(`${c.flagged?'Confirm this is the same athlete and ':''}Approve ${c.athlete_first} ${c.athlete_last}'s transfer to ${teamName(c.to_team)}? This tells them there are no issues.`)) return;
+if(status==='not_same'&&!(await uiConfirm(`Confirm ${c.athlete_first} ${c.athlete_last} (registering with ${teamName(c.to_team)}) is NOT the same athlete as the one on ${teamName(c.from_team)}?`))) return;
+if(status==='cleared'&&!(await uiConfirm(`${c.flagged?'Confirm this is the same athlete and ':''}Approve ${c.athlete_first} ${c.athlete_last}'s transfer to ${teamName(c.to_team)}? This tells them there are no issues.`))) return;
 if(await run(sb.from('transfer_clearances').update({status,note}).eq('id',id),'Saved')){ Object.assign(c,{status,note,responded_by:me.email}); drawClearances(); refreshClrBadge(); }
 });
 
@@ -714,10 +714,10 @@ ${(COMM||TREAS||SITE)&&feeMeets.some(m=>m.is_invitational)?`<div class="card"><h
 if($('fnPreset')) $('fnPreset').onchange=()=>{ const [a,d]=$('fnPreset').value.split('|'); if(a){ $('fnAmt').value=a; $('fnDesc').value=d; } };
 if($('fnAdd')) $('fnAdd').onclick=async()=>{ const team=$('fnTeam').value, amt=+$('fnAmt').value, desc=$('fnDesc').value.trim(), due=$('fnDue').value||null;
   if(!amt||!desc){ toast('Enter the amount and what the fine is for.',true); return; }
-  if(!confirm(`Fine ${teamName(team)} ${money(amt)} for: ${desc}${due?' — due '+fmtD(due):''}?`)) return;
+  if(!(await uiConfirm(`Fine ${teamName(team)} ${money(amt)} for: ${desc}${due?' — due '+fmtD(due):''}?`))) return;
   const rule=($('fnPreset').value.split('|')[1]||'').match(/\(([^)]+)\)\s*$/); const {error}=await sb.rpc('assess_fine',{p_team:team,p_amount:amt,p_description:desc,p_due:due,p_rule:rule?rule[1]:null});
   if(error){ toast(error.message,true); return; } toast('Fine assessed — the team will see it'); paintFees(); };
-if($('invAdd')) $('invAdd').onclick=async()=>{ const id=$('invMeet').value, m=feeMeets.find(x=>x.id===id); if(!confirm(`Add invitational fees for "${m.name}" from its entries (one charge per team)?`)) return;
+if($('invAdd')) $('invAdd').onclick=async()=>{ const id=$('invMeet').value, m=feeMeets.find(x=>x.id===id); if(!(await uiConfirm(`Add invitational fees for "${m.name}" from its entries (one charge per team)?`))) return;
   const {data,error}=await sb.rpc('add_invitational_fees',{p_meet:id}); if(error){ toast(error.message,true); return; } toast(`Added charges for ${data} team(s)`); paintFees(); };
 }
 function drawFees(){
@@ -730,16 +730,16 @@ $('fBody').innerHTML=L.map(c=>`<tr data-id="${c.id}"><td>${esc(teamName(c.team_c
 }
 document.addEventListener('click',async e=>{
 const g=e.target.closest('#pane button[data-gate]'); if(g&&tab==='fees'){ const team=g.dataset.team, act=g.dataset.gate; let note=null;
-  if(act==='paid'){ note=prompt(`Confirm ALL certification fees for ${teamName(team)} are paid? This unlocks meet entries and marks their due team/athlete/late fees as paid.\n\nNote (check #, etc.):`); if(note===null) return; }
-  if(act==='unpaid'&&!confirm(`Mark ${teamName(team)}'s certification fees as NOT paid? Their meet entries will be locked again (unless overruled).`)) return;
-  if(act==='override'){ note=prompt(`Overrule the fee lock for ${teamName(team)} — their athletes can be entered in meets while fees are outstanding. Reason (required):`); if(!note) return; }
-  if(act==='unoverride'&&!confirm(`Remove the override for ${teamName(team)}? Their entries will be locked until fees are confirmed paid.`)) return;
+  if(act==='paid'){ note=(await uiPrompt(`Confirm ALL certification fees for ${teamName(team)} are paid? This unlocks meet entries and marks their due team/athlete/late fees as paid.\n\nNote (check #, etc.):`)); if(note===null) return; }
+  if(act==='unpaid'&&!(await uiConfirm(`Mark ${teamName(team)}'s certification fees as NOT paid? Their meet entries will be locked again (unless overruled).`))) return;
+  if(act==='override'){ note=(await uiPrompt(`Overrule the fee lock for ${teamName(team)} — their athletes can be entered in meets while fees are outstanding. Reason (required):`)); if(!note) return; }
+  if(act==='unoverride'&&!(await uiConfirm(`Remove the override for ${teamName(team)}? Their entries will be locked until fees are confirmed paid.`))) return;
   const fn=act==='paid'||act==='unpaid'?'set_team_fees_paid':'set_team_fee_override', args=fn==='set_team_fees_paid'?{p_team:team,p_season:SEASON,p_paid:act==='paid',p_note:note}:{p_team:team,p_season:SEASON,p_on:act==='override',p_note:note};
   const {error}=await sb.rpc(fn,args); if(error){ toast(error.message,true); return; } toast('Saved'); paintFees(); return; }
 const b=e.target.closest('#fBody button[data-act]'); if(!b||tab!=='fees') return; const id=b.closest('tr').dataset.id, c=feeRows.find(x=>x.id===id), act=b.dataset.act;
-let note=null; if(act==='paid'){ note=prompt(`Mark ${money(c.amount)} (${c.description}) for ${teamName(c.team_code)} as PAID. How was it paid? (check #, cash, Zelle…)`); if(note===null) return; }
-if(act==='void'){ note=prompt('Cancel this charge? Reason:'); if(note===null) return; }
-if(act==='due'&&!confirm('Mark this charge as unpaid again?')) return;
+let note=null; if(act==='paid'){ note=(await uiPrompt(`Mark ${money(c.amount)} (${c.description}) for ${teamName(c.team_code)} as PAID. How was it paid? (check #, cash, Zelle…)`)); if(note===null) return; }
+if(act==='void'){ note=(await uiPrompt('Cancel this charge? Reason:')); if(note===null) return; }
+if(act==='due'&&!(await uiConfirm('Mark this charge as unpaid again?'))) return;
 const {error}=await sb.rpc('settle_charge',{p_id:id,p_status:act,p_note:note}); if(error){ toast(error.message,true); return; } toast('Saved'); paintFees();
 });
 
@@ -783,8 +783,8 @@ window.mountParentSignup($('signupSwitch'),{sb,team:MYTEAM,teams,canPickTeam:SIT
 document.addEventListener('click',async e=>{
 const b=e.target.closest('#pane tr[data-id] button[data-act]'); if(!b||tab!=='meets') return; const tr=b.closest('tr'), id=tr.dataset.id, act=b.dataset.act, name=tr.querySelector('[data-f=name]').value;
 if(act==='save'){ const patch={}; tr.querySelectorAll('[data-f]').forEach(el=>{ const k=el.dataset.f; patch[k]=el.type==='checkbox'?el.checked:(el.value===''?null:el.value); }); await run(sb.from('meets').update(patch).eq('id',id),'Saved'); }
-if(act==='delres'){ if(!confirm(`Delete ALL results for "${name}"? This can't be undone.`)) return; if(await run(sb.from('results').delete().eq('meet_id',id),'Results deleted')) paintMeets(); }
-if(act==='delmeet'){ if(prompt(`Delete the meet "${name}" AND all its events, entries and results?\nType DELETE to confirm.`)!=='DELETE') return;
+if(act==='delres'){ if(!(await uiConfirm(`Delete ALL results for "${name}"? This can't be undone.`))) return; if(await run(sb.from('results').delete().eq('meet_id',id),'Results deleted')) paintMeets(); }
+if(act==='delmeet'){ if((await uiPrompt(`Delete the meet "${name}" AND all its events, entries and results?\nType DELETE to confirm.`))!=='DELETE') return;
 for(const t of ['results','entries','meet_events']) if(!await run(sb.from(t).delete().eq('meet_id',id))) return;
 if(await run(sb.from('meets').delete().eq('id',id),'Meet deleted')) paintMeets(); }
 });
@@ -826,10 +826,10 @@ ${lifted.map(l=>`<tr><td>${esc(l.athlete_name||teamName(l.team_code))}${l.athlet
 }
 document.addEventListener('click',async e=>{
 if(tab!=='lockout') return; const b=e.target.closest('#pane button[data-lockteam],#pane button[data-unlock]'); if(!b) return;
-if(b.dataset.unlock){ const note=prompt('Unlock these results so everyone can see them again.\nOptional note (for example: paid in full 3/20):',''); if(note===null) return;
+if(b.dataset.unlock){ const note=(await uiPrompt('Unlock these results so everyone can see them again.\nOptional note (for example: paid in full 3/20):','')); if(note===null) return;
   if(await run(sb.rpc('unlock_results',{p_lock:b.dataset.unlock,p_note:note}),'Unlocked — results are showing again')) paintLockout(); return; }
 const o=+b.dataset.owed||0, team=b.dataset.lockteam, name=teamName(team);
-const reason=prompt(`Lock ALL results for ${name}?\nThey'll be hidden from everyone except the presidents, the Commissioner and site admins.\n\nReason:`, o?`Fees/fines owed: ${money(o)}`:'Fees/fines owed'); if(reason===null) return;
+const reason=(await uiPrompt(`Lock ALL results for ${name}?\nThey'll be hidden from everyone except the presidents, the Commissioner and site admins.\n\nReason:`, o?`Fees/fines owed: ${money(o)}`:'Fees/fines owed')); if(reason===null) return;
 if(await run(sb.rpc('lock_results',{p_team:team,p_registration:null,p_reason:reason}),'Locked')) paintLockout();
 });
 
@@ -894,7 +894,7 @@ const tr=b.closest('tr');
 if(b.dataset.hact){ const patch={}; tr.querySelectorAll('[data-h]').forEach(el=>patch[el.dataset.h]=el.value.trim()||null);
   if(await run(sb.from('league_teams').update(patch).eq('code',tr.dataset.code),'Saved')){ Object.assign(hostOf(tr.dataset.code),patch); } return; }
 if(b.dataset.kact){ const id=tr.dataset.kid;
-  if(b.dataset.kact==='del'){ if(!id){ tr.remove(); return; } if(!confirm('Delete this key date?')) return; if(await run(sb.from('season_dates').delete().eq('id',id),'Deleted')) tr.remove(); return; }
+  if(b.dataset.kact==='del'){ if(!id){ tr.remove(); return; } if(!(await uiConfirm('Delete this key date?'))) return; if(await run(sb.from('season_dates').delete().eq('id',id),'Deleted')) tr.remove(); return; }
   const g=k=>tr.querySelector(`[data-k=${k}]`).value.trim(); if(!g('event_date')||!g('label')){ toast('A key date needs a date and a name.',true); return; }
   const patch={event_date:g('event_date'),label:g('label'),note:g('note')||null,season_year:+(await window.currentSeason())};
   const {data,error}=id?await sb.from('season_dates').update(patch).eq('id',id).select('id'):await sb.from('season_dates').insert(patch).select('id');
@@ -946,7 +946,7 @@ $('recAdd').onclick=()=>{ const tb=$('recBody'); const t=document.createElement(
 }
 document.addEventListener('click',async e=>{
 const b=e.target.closest('#recBody button'); if(!b) return; const tr=b.closest('tr'), id=tr.dataset.id, std=recSub==='standards', table=std?'qualifying_standards':'conference_records';
-if(b.dataset.act==='del'){ if(!id){ tr.remove(); return; } if(!confirm('Delete this row permanently?')) return; if(await run(sb.from(table).delete().eq('id',id),'Deleted')) tr.remove(); return; }
+if(b.dataset.act==='del'){ if(!id){ tr.remove(); return; } if(!(await uiConfirm('Delete this row permanently?'))) return; if(await run(sb.from(table).delete().eq('id',id),'Deleted')) tr.remove(); return; }
 const g=k=>tr.querySelector(`[data-f=${k}]`)?.value??''; const [lo,hi]=g('age').split('-').map(Number); const [code,rel]=g('event').split('|'); const isRelay=rel==='1';
 const isTime=isRelay||!FIELD_CODES.includes(code); const mv=parseMark(g('mark'),isTime);
 if(mv==null){ toast("Couldn't read that mark — use 12.50, 1:19.14 or 12-10.50.",true); return; }
@@ -992,8 +992,8 @@ async function paintXc(){
       const {data,error}=await sb.storage.from('proof-of-birth').createSignedUrl(r.proof_path,300); if(error){ toast('Could not open file: '+error.message,true); return; }
       box.innerHTML=r.proof_path.toLowerCase().endsWith('.pdf')?`<iframe src="${data.signedUrl}" title="proof of birth" class="rounded border bg-white" style="width:100%;min-width:min(520px,80vw);height:60vh"></iframe>`:`<img src="${data.signedUrl}" class="max-h-72 rounded border mt-1" alt="proof of birth">`; return; }
     const to={review:'reviewed',cert:'verified',uncert:'reviewed',reject:'rejected'}[act];
-    if(act==='cert'&&r.proof_path&&!confirm(`Certify ${r.first_name} ${r.last_name}? Have you checked the proof of birth against the birth date (${r.dob})?`)) return;
-    if(act==='reject'&&!confirm(`Reject ${r.first_name} ${r.last_name}'s cross country registration?`)) return;
+    if(act==='cert'&&r.proof_path&&!(await uiConfirm(`Certify ${r.first_name} ${r.last_name}? Have you checked the proof of birth against the birth date (${r.dob})?`))) return;
+    if(act==='reject'&&!(await uiConfirm(`Reject ${r.first_name} ${r.last_name}'s cross country registration?`))) return;
     if(await run(sb.from('registrations').update({status:to}).eq('id',r.id),'Saved')) paintXc();
   });
 }
@@ -1183,8 +1183,8 @@ async function paintVus(){
     const id=b.closest('tr').dataset.id, r=vusRows.find(x=>x.id===id), act=b.dataset.vact;
     if(act==='recheck'){ const {data,error}=await sb.rpc('vus_recheck',{p_id:id}); if(error){ toast(error.message,true); return; }
       toast(data.placement!==r.placement?`Re-checked: now ${VUS_PLACE[data.placement]}`:'Re-checked — no change in placement'); return paintVus(); }
-    if(act==='accept'&&!confirm(`Accept ${r.first_name} ${r.last_name} onto the Valley United ${VUS_PLACE[r.placement]}?`)) return;
-    let note=r.review_note; if(act==='decline'){ note=prompt(`Why is ${r.first_name} ${r.last_name}'s request declined? (the parent sees this)`,''); if(note===null) return; }
+    if(act==='accept'&&!(await uiConfirm(`Accept ${r.first_name} ${r.last_name} onto the Valley United ${VUS_PLACE[r.placement]}?`))) return;
+    let note=r.review_note; if(act==='decline'){ note=(await uiPrompt(`Why is ${r.first_name} ${r.last_name}'s request declined? (the parent sees this)`,'')); if(note===null) return; }
     if(await run(sb.from('vus_requests').update({status:act==='accept'?'accepted':act==='decline'?'declined':'submitted',review_note:act==='decline'?note.trim()||null:act==='reopen'?null:r.review_note}).eq('id',id),act==='accept'?'Accepted':act==='decline'?'Declined':'Moved back to requests')) paintVus();
   });
   // Role, divisions and boys/girls (a Division Coach only sees those athletes); role change redraws to show/hide the division boxes
@@ -1215,8 +1215,8 @@ async function paintVus(){
       toast(codes.length||relays.length?'Coach entries saved':'Coach entries cleared'); paintVus(); }; });
   // Record the relay race mark run at the deadline meet (blank = back to "needs a mark").
   $('pane').querySelectorAll('[data-vrec]').forEach(b=>b.onclick=async()=>{ const id=b.closest('tr').dataset.id, relay=b.dataset.vrec, r=vusRows.find(x=>x.id===id), x=(r.entries||[]).find(e=>e.relay===relay);
-    const mk=prompt(`${r.first_name} ${r.last_name} — ${x.race_name} mark (for the ${relay}).\nLeave blank to clear it.`, x.recorded_at?x.race_mark:''); if(mk===null) return;
-    const meet=mk.trim()?prompt('Which meet was it run at?', x.meet||w.relay_deadline_meet||''):null; if(mk.trim()&&meet===null) return;
+    const mk=(await uiPrompt(`${r.first_name} ${r.last_name} — ${x.race_name} mark (for the ${relay}).\nLeave blank to clear it.`, x.recorded_at?x.race_mark:'')); if(mk===null) return;
+    const meet=mk.trim()?(await uiPrompt('Which meet was it run at?', x.meet||w.relay_deadline_meet||'')):null; if(mk.trim()&&meet===null) return;
     const {error}=await sb.rpc('vus_record_mark',{p_id:id,p_relay:relay,p_mark:mk,p_meet:meet}); if(error){ toast(error.message,true); return; }
     toast(mk.trim()?'Mark recorded — allowed on the '+relay:'Mark cleared'); paintVus(); });
   // Valley United Track & Field / Cross Country switch
@@ -1240,18 +1240,18 @@ async function paintVus(){
     if(!squads.length){ b.checked=true; toast('A Valley United coach needs at least one roster — use Revoke to remove access.',true); return; }
     if(!await run(sb.from('vus_coaches').update({squads}).eq('email',tr.dataset.vcemail),'Roster saved')) b.checked=!b.checked; });
   $('pane').querySelectorAll('[data-vcact]').forEach(b=>b.onclick=async()=>{ const email=b.closest('tr').dataset.vcemail, act=b.dataset.vcact;
-    if(act==='approve'||act==='revoke'){ if(act==='revoke'&&!confirm('Revoke Valley United coach access for '+email+'?')) return;
+    if(act==='approve'||act==='revoke'){ if(act==='revoke'&&!(await uiConfirm('Revoke Valley United coach access for '+email+'?'))) return;
       if(await run(sb.from('vus_coaches').update({approved:act==='approve'}).eq('email',email),act==='approve'?'Approved':'Access revoked')) paintVus(); return; }
-    if(act==='admin'){ if(!confirm('Make '+email+' a Valley United admin? They can accept requests, manage the rosters, approve Valley United coaches and add other Valley United admins.')) return;
+    if(act==='admin'){ if(!(await uiConfirm('Make '+email+' a Valley United admin? They can accept requests, manage the rosters, approve Valley United coaches and add other Valley United admins.'))) return;
       const nm=b.closest('tr').querySelector('b').textContent;
       if(await run(sb.from('vus_admins').upsert({email,name:nm,added_by:me.email}),'Valley United admin added')) paintVus(); return; }
-    if(act==='del'){ if(!confirm('Permanently delete the Valley United coach record for '+email+'? (To just remove access, use Revoke.)')) return;
+    if(act==='del'){ if(!(await uiConfirm('Permanently delete the Valley United coach record for '+email+'? (To just remove access, use Revoke.)'))) return;
       if(await run(sb.from('vus_coaches').delete().eq('email',email),'Deleted')) paintVus(); } });
   const cs=$('vusCloseSave'); if(cs) cs.onclick=()=>(($('vusOpen').value&&$('vusClose').value&&$('vusClose').value<$('vusOpen').value)?(toast('Requests close before they open — check the dates.',true),Promise.resolve(false)):run(sb.from('app_settings').upsert([{key:'vus_request_open_'+season,value:$('vusOpen').value||''},{key:'vus_request_close_'+season,value:$('vusClose').value||''},{key:'vus_relay_deadline_meet_'+season,value:$('vusDlMeet').value.trim()},{key:'vus_relay_deadline_date_'+season,value:$('vusDlDate').value||''},{key:'vus_meets_'+season,value:$('vusMeets').value.trim()}]),'Saved')).then(ok=>ok&&paintVus());
   $('pane').querySelectorAll('[data-vkind]').forEach(s=>s.onchange=()=>run(sb.from('meets').update({postseason_kind:s.value||null}).eq('id',s.closest('tr').dataset.mid),'Saved'));
   const va=$('vaAdd'); if(va) va.onclick=async()=>{ const email=$('vaEmail').value.trim().toLowerCase(); if(!email.includes('@')){ toast('Enter an email.',true); return; }
     if(await run(sb.from('vus_admins').upsert({email,name:$('vaName').value.trim()||null,added_by:me.email}),'Valley United admin added')) paintVus(); };
-  $('pane').querySelectorAll('[data-vadel]').forEach(b=>b.onclick=async()=>{ if(!confirm('Remove '+b.dataset.vadel+' as a Valley United admin?')) return; if(await run(sb.from('vus_admins').delete().eq('email',b.dataset.vadel),'Removed')) paintVus(); });
+  $('pane').querySelectorAll('[data-vadel]').forEach(b=>b.onclick=async()=>{ if(!(await uiConfirm('Remove '+b.dataset.vadel+' as a Valley United admin?'))) return; if(await run(sb.from('vus_admins').delete().eq('email',b.dataset.vadel),'Removed')) paintVus(); });
 }
 
 /* ================================ LEAGUE SETUP ================================ */
@@ -1311,16 +1311,16 @@ const {data:m2}=await sb.rpc('season_meet_date',{p_season:season,p_nth:2});
 const certInfo=()=>{ const d=$('certDate').value; $('certInfo').textContent=d?`Late registrations start ${fmtD(addDays(d,1))}; registration closes after ${m2?fmtD(m2)+' (2nd meet)':fmtD(addDays(d,14))+' (no schedule posted yet — 14-day fallback)'}.`:'Not set — nothing is marked late and registration never closes.'; };
 certInfo(); $('certDate').onchange=certInfo;
 $('certSave').onclick=()=>run(sb.from('app_settings').upsert({key:'certification_date_'+season,value:$('certDate').value||''}),'Certification date saved');
-$('etm').onchange=async e=>{ const on=e.target.checked; if(!confirm(on?'Turn meet entry TEST MODE on? Coaches will be able to enter last season\'s athletes into this season\'s meets.':'Turn test mode off? Only this season\'s certified athletes can be entered.')){ e.target.checked=!on; return; } if(await run(sb.from('app_settings').upsert({key:'entry_test_mode',value:on?'on':'off'}),on?'Test mode ON':'Test mode OFF')) paintLeague(); };
+$('etm').onchange=async e=>{ const on=e.target.checked; if(!(await uiConfirm(on?'Turn meet entry TEST MODE on? Coaches will be able to enter last season\'s athletes into this season\'s meets.':'Turn test mode off? Only this season\'s certified athletes can be entered.'))){ e.target.checked=!on; return; } if(await run(sb.from('app_settings').upsert({key:'entry_test_mode',value:on?'on':'off'}),on?'Test mode ON':'Test mode OFF')) paintLeague(); };
 $('feeSave').onclick=()=>run(sb.from('app_settings').upsert(['team','athlete','late','invitational'].map(k=>({key:'fee_'+k+'_'+season,value:$('fee_'+k).value||''}))),'Fees saved');
 const [{data:blocks},{data:used}]=await Promise.all([sb.from('comp_blocks').select('*').eq('season_year',season).order('sort_order'),
   sb.from('registrations').select('team_code,comp_number').eq('season_year',season).not('comp_number','is',null)]);
 const usedBy={}; (used||[]).forEach(u=>usedBy[u.team_code]=(usedBy[u.team_code]||0)+1);
 $('cbPane').innerHTML=(blocks&&blocks.length)?`<div class="scroll" style="max-height:none"><table class="t"><thead><tr><th>Team</th><th>${blocks[0].basis==='certified roster'?'Certified roster':'Last season'}</th><th>Numbers</th><th>Cushion</th><th>Handed out</th></tr></thead><tbody>${blocks.map(b=>{ const rosterEnd=b.start_no+(b.basis==='certified roster'?b.last_season_count:Math.max(b.last_season_count,20))-1; return `<tr><td>${esc(teamName(b.team_code))}</td><td>${b.last_season_count}</td><td class="font-mono">${b.start_no}–${rosterEnd}</td><td class="font-mono">${rosterEnd+1}–${b.end_no}</td><td>${usedBy[b.team_code]||0}</td></tr>`; }).join('')}</tbody></table></div>`:'No blocks yet — they are built automatically with the first registration of the season, or click Rebuild.';
-$('cbRebuild').onclick=async()=>{ if((used||[]).length&&!confirm(`${used.length} numbers are already handed out this season. Rebuilding changes the blocks for new registrations only — numbers already given out stay the same. Continue?`)) return;
+$('cbRebuild').onclick=async()=>{ if((used||[]).length&&!(await uiConfirm(`${used.length} numbers are already handed out this season. Rebuilding changes the blocks for new registrations only — numbers already given out stay the same. Continue?`))) return;
   const {error}=await sb.rpc('build_comp_blocks',{p_season:season}); if(error){ toast(error.message,true); return; } toast('Blocks rebuilt'); paintLeague(); };
 $('cbReassign').onclick=async()=>{
-  if(prompt(`Reassign EVERY ${season} competition number from the certified roster?\n\nEach team's block is resized to its current roster (+20 cushion), and athletes are renumbered alphabetically. Numbers already handed out will change.\n\nType REASSIGN to continue.`)!=='REASSIGN') return;
+  if((await uiPrompt(`Reassign EVERY ${season} competition number from the certified roster?\n\nEach team's block is resized to its current roster (+20 cushion), and athletes are renumbered alphabetically. Numbers already handed out will change.\n\nType REASSIGN to continue.`))!=='REASSIGN') return;
   const {data,error}=await sb.rpc('reassign_comp_numbers',{p_season:season}); if(error){ toast(error.message,true); return; }
   toast(`Renumbered ${data} athletes`); paintLeague(); };
 viewOnly($('pane'));
@@ -1328,7 +1328,7 @@ viewOnly($('pane'));
 document.addEventListener('click',async e=>{
 const b=e.target.closest('#tBody button'); if(!b) return; const tr=b.closest('tr'), code=tr.dataset.code;
 if(b.dataset.act==='save'){ const patch={}; tr.querySelectorAll('[data-f]').forEach(el=>{ const k=el.dataset.f; patch[k]=el.type==='checkbox'?el.checked:el.type==='number'?+el.value:el.value; }); if('conference' in patch&&!patch.conference) patch.conference=null; await run(sb.from('league_teams').update(patch).eq('code',code),'Saved'); }
-if(b.dataset.act==='del'){ if(!confirm(`Delete team ${code} from the list? Athletes, coaches and results keep their team code, but the team will no longer appear in dropdowns. (To hide a team instead, untick Active.)`)) return; if(await run(sb.from('league_teams').delete().eq('code',code),'Team deleted')) paintLeague(); }
+if(b.dataset.act==='del'){ if(!(await uiConfirm(`Delete team ${code} from the list? Athletes, coaches and results keep their team code, but the team will no longer appear in dropdowns. (To hide a team instead, untick Active.)`))) return; if(await run(sb.from('league_teams').delete().eq('code',code),'Team deleted')) paintLeague(); }
 });
 /* ---- Entry limits (table entry_limits): how many events an athlete may enter per meet, per division, and whether the last
    spot must be a relay. Read by events.js on every page AND by the database's entry check, so the two always agree. ---- */
@@ -1388,7 +1388,7 @@ if(act==='save'||act==='add'){
   const {error}=act==='add'?await sb.from('standard_events').insert(p):await sb.from('standard_events').update(p).eq('id',id);
   if(error){ toast(nice(error),true); return; } toast(act==='add'?'Event added':'Saved'); paintEventList(); }
 if(act==='del'){ const name=tr.querySelector('[data-f="name"]').value;
-  if(!confirm(`Delete "${name}" from the event list? Meets and results that already use it are not affected. (To hide it instead, untick Active.)`)) return;
+  if(!(await uiConfirm(`Delete "${name}" from the event list? Meets and results that already use it are not affected. (To hide it instead, untick Active.)`))) return;
   if(await run(sb.from('standard_events').delete().eq('id',id),'Event deleted')) paintEventList(); }
 });
 </script>

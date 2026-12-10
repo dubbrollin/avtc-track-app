@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=b3">
-<script src="theme.js?v=b3"></script>
+<script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="config.js"></script>
@@ -411,7 +411,7 @@ function bgStatus(c){
 // "Request to coach Valley United" (top of the Coach Dashboard): uses the details already on this coach's record.
 function paintVusAsk(){ const b=$('vusAskBtn'); if(!b) return; b.classList.remove('hidden');
   if(myVus){ b.textContent=myVus.approved?'Valley United roster →':'Valley United: request waiting';
-    b.onclick=()=>{ if(myVus.approved) location.href='coach.html?view=vus'; else alert('Your Valley United coaching request is waiting for a Valley United admin to approve it.'); }; return; }
+    b.onclick=async()=>{ if(myVus.approved) location.href='coach.html?view=vus'; else (await uiAlert('Your Valley United coaching request is waiting for a Valley United admin to approve it.')); }; return; }
   b.textContent='Request to coach Valley United';
   b.onclick=()=>{ const p=$('vusAskPanel'); p.classList.toggle('hidden'); if(!p.dataset.built) buildVusAsk(p); };
 }
@@ -698,9 +698,9 @@ function clearPill(c){
 // Rule IV.A.3.c: the joining team gives written approval too (then the Commissioner).
 async function approveJoining(cid){
   const c=clearIn[Object.keys(clearIn).find(k=>clearIn[k].id===cid)]; if(!c) return;
-  if(!confirm(`${TEAM_NAME(myCoach.team_code)} approves accepting ${c.athlete_first} ${c.athlete_last} from ${TEAM_NAME(c.from_team)}? The Commissioner then gives final approval.`)) return;
+  if(!(await uiConfirm(`${TEAM_NAME(myCoach.team_code)} approves accepting ${c.athlete_first} ${c.athlete_last} from ${TEAM_NAME(c.from_team)}? The Commissioner then gives final approval.`))) return;
   const {error}=await sb.from('transfer_clearances').update({to_team_approved_at:new Date().toISOString()}).eq('id',cid);
-  if(error){ alert('Could not save: '+error.message); return; }
+  if(error){ (await uiAlert('Could not save: '+error.message)); return; }
   await loadClearances(); render();
 }
 // Fees & fines owed by this team (rule I.E: unpaid before the IEC seeding meeting = athletes can't be seeded).
@@ -744,25 +744,25 @@ function matchLine(c){
   const t=(ok,lab)=>`<span class="pill ${ok?'bg-green-100 text-green-800':'bg-gray-200 text-gray-600'}">${ok?'✓':'✗'} ${lab}</span>`;
   return `<div class="flex flex-wrap gap-1 mt-1">${t(true,'Athlete name')}${t(c.match_dob,'Birth date')}${t(c.match_parent,'Parent name')}</div>`;
 }
-function notSameAthlete(id){
+async function notSameAthlete(id){
   const c=clearOut.find(x=>x.id===id); if(!c) return;
-  if(!confirm(`Confirm ${c.athlete_first} ${c.athlete_last} (registering with ${TEAM_NAME(c.to_team)}) is NOT the same athlete as the one on your roster?`)) return;
+  if(!(await uiConfirm(`Confirm ${c.athlete_first} ${c.athlete_last} (registering with ${TEAM_NAME(c.to_team)}) is NOT the same athlete as the one on your roster?`))) return;
   answerClearance(id,'not_same',null);
 }
 function showXfer(id){ const el=$('xc-'+id)||document.querySelector('#xferBanner .xferCard'); if(el) el.scrollIntoView({behavior:'smooth',block:'center'}); }
 async function answerClearance(id,status,note){
   const {error}=await sb.from('transfer_clearances').update({status,note:note??null}).eq('id',id);
-  if(error){ alert('Could not save: '+error.message); return; }
+  if(error){ (await uiAlert('Could not save: '+error.message)); return; }
   await loadClearances(); render();
 }
-function approveTransfer(id){
+async function approveTransfer(id){
   const c=clearOut.find(x=>x.id===id); if(!c) return;
-  if(!confirm(`${c.flagged?'Confirm this is the same athlete and ':''}Confirm ${c.athlete_first} ${c.athlete_last} is in good standing with ${TEAM_NAME(c.from_team)} (no balance owed, no Code of Conduct issue) and OK to transfer to ${TEAM_NAME(c.to_team)}?`)) return;
+  if(!(await uiConfirm(`${c.flagged?'Confirm this is the same athlete and ':''}Confirm ${c.athlete_first} ${c.athlete_last} is in good standing with ${TEAM_NAME(c.from_team)} (no balance owed, no Code of Conduct issue) and OK to transfer to ${TEAM_NAME(c.to_team)}?`))) return;
   answerClearance(id,'cleared',null);
 }
-function flagTransfer(id){
-  const note=prompt('What is the issue? (for example: owes $75 in fees from last season)');
-  if(note===null) return; if(!note.trim()){ alert('Please describe the issue so the new team knows.'); return; }
+async function flagTransfer(id){
+  const note=(await uiPrompt('What is the issue? (for example: owes $75 in fees from last season)'));
+  if(note===null) return; if(!note.trim()){ (await uiAlert('Please describe the issue so the new team knows.')); return; }
   answerClearance(id,'owes_fees',note.trim());
 }
 function xferFor(r){ return xferById[r.id]||xferByKey[xferKey(r.first_name,r.last_name,r.dob)]; }
@@ -811,12 +811,12 @@ const realName=n=>n&&!/^roster import$/i.test(String(n).trim())?String(n).trim()
 // confirms and signs; the athlete is recognised as returning from this archived record, so no new proof of birth.
 async function bringForward(ids){
   const list=rows.filter(r=>ids.includes(r.id)&&!backState(r)); if(!list.length) return;
-  if(list.length>1&&!confirm(`Put ${list.length} athletes from ${viewSeason()} on your ${curSeason()} waiting list? Each family gets a code (Import athletes tab) to confirm and sign. Nobody is registered until their parent finishes.`)) return;
+  if(list.length>1&&!(await uiConfirm(`Put ${list.length} athletes from ${viewSeason()} on your ${curSeason()} waiting list? Each family gets a code (Import athletes tab) to confirm and sign. Nobody is registered until their parent finishes.`))) return;
   $('msg').textContent='Adding to the '+curSeason()+' waiting list…';
   const payload=list.map(r=>{ const em=realEmail(r.email), ph=realPhone(r.phone); return {first_name:r.first_name,last_name:r.last_name,gender:r.gender,dob:r.dob,guardian_name:realName(r.parent1_name),guardian_email:em,guardian_phone:ph,
     address:realName(r.address),city:realName(r.city),zip:r.zip||'',family_key:em||ph.replace(/\D/g,'').slice(-10)||''}; });
   const {data,error}=await sb.rpc('import_athletes',{p_team:myCoach.team_code,p_rows:payload,p_source:'From the '+viewSeason()+' roster'});
-  if(error){ $('msg').textContent=''; alert('Could not add: '+error.message); return; }
+  if(error){ $('msg').textContent=''; (await uiAlert('Could not add: '+error.message)); return; }
   const sk=(data&&data.skipped)||[];
   await loadWaitingImports(); render();
   $('msg').innerHTML=`<span class="text-green-800 font-semibold">✓ ${data.added} athlete${data.added===1?'':'s'} added to the ${curSeason()} waiting list.</span>${sk.length?' Skipped '+sk.length+': '+sk.slice(0,6).map(esc).join('; ')+(sk.length>6?'…':''):''} <a class="underline text-blue-700" href="coach.html?view=roster&tab=import">See the waiting list and family codes →</a>`;
@@ -949,23 +949,23 @@ function renderCoaches(){
 async function setCoachSport(email,sport,box){
   const c=coachRows.find(x=>x.email===email); if(!c) return;
   const now=new Set(c.sports||['Track & Field']); if(box.checked) now.add(sport); else now.delete(sport);
-  if(!now.size){ box.checked=true; alert('A coach needs at least one sport. To remove them, use Revoke access.'); return; }
+  if(!now.size){ box.checked=true; (await uiAlert('A coach needs at least one sport. To remove them, use Revoke access.')); return; }
   const sports=['Track & Field','Cross Country'].filter(s=>now.has(s));
   const {error}=await sb.from('coaches').update({sports}).eq('email',email);
-  if(error){ box.checked=!box.checked; alert('Could not save: '+error.message); return; }
+  if(error){ box.checked=!box.checked; (await uiAlert('Could not save: '+error.message)); return; }
   c.sports=sports;
 }
 async function setCoachApproval(email,approved){
   const {error}=await sb.from('coaches').update({approved}).eq('email',email);
-  if(error){ alert('Could not save: '+error.message); return; }
+  if(error){ (await uiAlert('Could not save: '+error.message)); return; }
   const c=coachRows.find(x=>x.email===email); if(c) c.approved=approved; renderCoaches();
 }
 async function setTeamAdmin(email,on){
   const c=coachRows.find(x=>x.email===email); const nm=c?(c.first_name||c.name||email):email;
-  if(!confirm(on?`Make ${nm} a TEAM ADMIN? They'll see private registration details and can approve coaches for your team.`:`Remove team-admin access from ${nm}?`)) return;
+  if(!(await uiConfirm(on?`Make ${nm} a TEAM ADMIN? They'll see private registration details and can approve coaches for your team.`:`Remove team-admin access from ${nm}?`))) return;
   const patch={team_admin:on}; if(on) patch.approved=true;
   const {error}=await sb.from('coaches').update(patch).eq('email',email);
-  if(error){ alert('Could not save: '+error.message); return; }
+  if(error){ (await uiAlert('Could not save: '+error.message)); return; }
   if(c) Object.assign(c,patch); renderCoaches();
 }
 $('filter').onchange=render;
@@ -1002,16 +1002,16 @@ function details(id){
 function canDeleteAthlete(r){ return !!myCoach&&(!!myCoach.is_admin||(!!myCoach.team_admin&&myCoach.team_code===r.team_code&&r.status!=='verified')); }
 async function deleteAthlete(id){
   const r=rows.find(x=>x.id===id); if(!r) return;
-  if(!confirm(`Delete ${r.first_name} ${r.last_name} permanently, including their meet entries and uploaded birth certificate? Their past results stay but are unlinked. This can't be undone.`)) return;
-  const err=await window.removeAthleteRecords(sb,[id]); if(err){ alert('Could not delete: '+err); return; }
+  if(!(await uiConfirm(`Delete ${r.first_name} ${r.last_name} permanently, including their meet entries and uploaded birth certificate? Their past results stay but are unlinked. This can't be undone.`))) return;
+  const err=await window.removeAthleteRecords(sb,[id]); if(err){ (await uiAlert('Could not delete: '+err)); return; }
   rows=rows.filter(x=>x.id!==id); render();
 }
 async function setStatus(id,status){
   const r=rows.find(x=>x.id===id);
-  if(status==='reviewed' && r.proof_path && r.dob_check_status!=='match' && !confirm(`The automatic ID check did not come back as a match (${r.dob_check_status}). Have you compared the document by eye? Mark as team reviewed anyway?`)) return;
-  if(status==='rejected' && !confirm('Mark this registration as rejected?')) return;
+  if(status==='reviewed' && r.proof_path && r.dob_check_status!=='match' && !(await uiConfirm(`The automatic ID check did not come back as a match (${r.dob_check_status}). Have you compared the document by eye? Mark as team reviewed anyway?`))) return;
+  if(status==='rejected' && !(await uiConfirm('Mark this registration as rejected?'))) return;
   const {error}=await sb.from('registrations').update({status}).eq('id',id);
-  if(error){ alert('Could not save: '+error.message); return; }
+  if(error){ (await uiAlert('Could not save: '+error.message)); return; }
   r.status=status; if(status==='reviewed'){ r.reviewed_by=user.email; r.reviewed_at=new Date().toISOString(); } render();
 }
 async function runChecks(list,force){
@@ -1042,10 +1042,10 @@ async function makePdf(id){
       <div class="text-xs mt-1"><a class="underline text-blue-700" href="${url}" download="${esc(name)}">Download</a> · <a class="underline text-blue-700" href="${url}" target="_blank" rel="noopener">Open in a new tab</a> (page 2 is the Code of Conduct and medical clearance)</div>`;
   }catch(e){ box.innerHTML='<p class="text-sm text-red-700">Could not open the player contract: '+esc(e.message||String(e))+'</p>'; }
 }
-$('exportHytek').onclick=()=>{
+$('exportHytek').onclick=async()=>{
   const f=$('filter').value; const shown=visibleRows();
-  if(!shown.length){ alert('Nothing to export.'); return; }
-  if(f!=='verified' && !confirm(`This will include ${shown.length} athlete(s), some not yet certified. Tip: set the filter to "Certified" to export only certified athletes. Continue?`)) return;
+  if(!shown.length){ (await uiAlert('Nothing to export.')); return; }
+  if(f!=='verified' && !(await uiConfirm(`This will include ${shown.length} athlete(s), some not yet certified. Tip: set the filter to "Certified" to export only certified athletes. Continue?`))) return;
   const txt=hytekRoster(shown, CFG);
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'})); a.download=`${myCoach.team_code||'roster'}_hytek_roster_${viewSeason()}.txt`; a.click();
 };
@@ -1220,12 +1220,12 @@ async function enterAll(ev){
     const {data,error}=await sb.from('entries').insert({meet_id:m.id,registration_id:a.id,meet_event_id:ev.id,entered_by:user.email}).select().single();
     if(error) failed.push(`${a.first_name} ${a.last_name}: ${error.message.replace(/^.*?: /,'')}`); else { regEntries.push(data); n++; }
   }
-  await loadRegMeet(); if(failed.length) alert(`Entered ${n}. These could not be entered:\n`+failed.join('\n'));
+  await loadRegMeet(); if(failed.length) (await uiAlert(`Entered ${n}. These could not be entered:\n`+failed.join('\n')));
 }
 async function clearAll(ev){
   const mine=new Set(rows.map(r=>r.id)); const list=regEntries.filter(x=>x.meet_event_id===ev.id&&mine.has(x.registration_id));
-  if(!list.length) return; if(!confirm(`Remove all ${list.length} of your athletes from this event?`)) return;
-  const {error}=await sb.from('entries').delete().in('id',list.map(x=>x.id)); if(error) alert(error.message); await loadRegMeet();
+  if(!list.length) return; if(!(await uiConfirm(`Remove all ${list.length} of your athletes from this event?`))) return;
+  const {error}=await sb.from('entries').delete().in('id',list.map(x=>x.id)); if(error) (await uiAlert(error.message)); await loadRegMeet();
 }
 // ---- relays: New Relay, add runners (legs 1-4 + alternates), Clear Runners, Find Best Relay ----
 function renderRelayPanel(ev,m){
@@ -1253,10 +1253,10 @@ function renderRelayPanel(ev,m){
   $('rlNew').onclick=()=>{ const used=new Set(letters); let L='A'; while(used.has(L)) L=String.fromCharCode(L.charCodeAt(0)+1); (regRelayNew[ev.id]??=[]).push(L); regRelay=L; renderReg(); };
   document.querySelectorAll('[data-rl]').forEach(b=>b.onclick=()=>{ regRelay=b.dataset.rl; renderReg(); });
   document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>addRunner(ev,b.dataset.add,slots));
-  document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{ const {error}=await sb.from('entries').delete().eq('id',b.dataset.rm); if(error) alert(error.message); await loadRegMeet(); await compactRelay(ev,regRelay); });
-  $('rlClear').onclick=async()=>{ const ids=slots.filter(Boolean).map(x=>x.id); if(ids.length){ if(!confirm(`Remove all runners from Relay ${regRelay}?`)) return; const {error}=await sb.from('entries').delete().in('id',ids); if(error) alert(error.message); } await loadRegMeet(); };
+  document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{ const {error}=await sb.from('entries').delete().eq('id',b.dataset.rm); if(error) (await uiAlert(error.message)); await loadRegMeet(); await compactRelay(ev,regRelay); });
+  $('rlClear').onclick=async()=>{ const ids=slots.filter(Boolean).map(x=>x.id); if(ids.length){ if(!(await uiConfirm(`Remove all runners from Relay ${regRelay}?`))) return; const {error}=await sb.from('entries').delete().in('id',ids); if(error) (await uiAlert(error.message)); } await loadRegMeet(); };
   $('rlBest').onclick=async()=>{
-    const free=[1,2,3,4].filter(n=>!slots[n-1]); if(!free.length) return alert(`Relay ${regRelay} already has four runners.`);
+    const free=[1,2,3,4].filter(n=>!slots[n-1]); if(!free.length) return (await uiAlert(`Relay ${regRelay} already has four runners.`));
     const cand=pool.filter(a=>!inRelay[a.id]).map(a=>({a,b:bestMark(a,ev)})).sort((p,q)=>(p.b?p.b.value:Infinity)-(q.b?q.b.value:Infinity));
     let i=0; for(const leg of free){ const c=cand[i++]; if(!c) break; await addRunner(ev,c.a.id,slots,leg,true); }
     await loadRegMeet();
@@ -1270,19 +1270,19 @@ async function compactRelay(ev,letter){
   let changed=false;
   // Coaches may add and remove entries but not edit them, so a runner is moved up by removing and re-adding the same entry in its new spot.
   for(let i=0;i<list.length;i++){ const e=list[i]; if(e.leg===i+1) continue;
-    const {error:de}=await sb.from('entries').delete().eq('id',e.id); if(de){ alert(de.message); break; }
+    const {error:de}=await sb.from('entries').delete().eq('id',e.id); if(de){ (await uiAlert(de.message)); break; }
     const {error:ie}=await sb.from('entries').insert({meet_id:e.meet_id,registration_id:e.registration_id,meet_event_id:e.meet_event_id,entered_by:e.entered_by,seed_mark:e.seed_mark,seed_source:e.seed_source,relay_team:e.relay_team,leg:i+1});
-    if(ie){ alert('Could not move '+((rows.find(r=>r.id===e.registration_id)||{}).last_name||'a runner')+' up: '+ie.message); changed=true; break; }
+    if(ie){ (await uiAlert('Could not move '+((rows.find(r=>r.id===e.registration_id)||{}).last_name||'a runner')+' up: '+ie.message)); changed=true; break; }
     changed=true; }
   if(changed) await loadRegMeet();
 }
 async function addRunner(ev,aId,slots,legOverride,quiet){
   const m=curRegMeet(); const leg=legOverride||([1,2,3,4,5,6,7,8].find(n=>!slots[n-1]));
-  if(!leg) return alert(`Relay ${regRelay} is full (four runners and four alternates).`);
+  if(!leg) return (await uiAlert(`Relay ${regRelay} is full (four runners and four alternates).`));
   const a=rows.find(r=>r.id===aId); const err=checkLimits(a.division,myEventsOf(a),{relay:true});
-  if(err) return alert(`${a.first_name} ${a.last_name}: ${err}`);
+  if(err) return (await uiAlert(`${a.first_name} ${a.last_name}: ${err}`));
   const {data,error}=await sb.from('entries').insert({meet_id:m.id,registration_id:aId,meet_event_id:ev.id,entered_by:user.email,relay_team:regRelay,leg}).select().single();
-  if(error) return alert(error.message.replace(/^.*?: /,''));
+  if(error) return (await uiAlert(error.message.replace(/^.*?: /,'')));
   regEntries.push(data); slots[leg-1]=data; if(!quiet) await loadRegMeet();
 }
 async function toggleReg(ev){
@@ -1290,11 +1290,11 @@ async function toggleReg(ev){
   cb.disabled=true;
   if(cb.checked){
     const {error}=await sb.from('entries').insert({meet_id:m.id,registration_id:aId,meet_event_id:eId,entered_by:user.email});
-    if(error){ alert(error.message.replace(/^.*?: /,'')); cb.checked=false; }
+    if(error){ (await uiAlert(error.message.replace(/^.*?: /,''))); cb.checked=false; }
   } else {
     const en=regEntries.find(x=>x.registration_id===aId&&x.meet_event_id===eId);
     const {error}=await sb.from('entries').delete().eq('id',en.id);
-    if(error){ alert(error.message); cb.checked=true; }
+    if(error){ (await uiAlert(error.message)); cb.checked=true; }
   }
   await loadRegMeet();
 }

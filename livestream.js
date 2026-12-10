@@ -103,23 +103,23 @@
         } else {
           const r = await callFn(sb, "token", b.dataset.watch);
           const src = r.status === "ended" && r.recording ? r.recording : r.hls;
-          if (!src) { alert("This livestream isn't ready to watch yet."); return; }
+          if (!src) { (await uiAlert("This livestream isn't ready to watch yet.")); return; }
           player.innerHTML = `<div class="ls-player"><video controls playsinline></video></div>`;
           playHls(player.querySelector("video"), src);
         }
         player.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      } catch (e) { alert(e.message || e); }
+      } catch (e) { (await uiAlert(e.message || e)); }
     });
     box.querySelectorAll("[data-end]").forEach((b) => b.onclick = async () => {
-      if (!confirm("End this livestream? It stays in the list as a replay.")) return;
+      if (!(await uiConfirm("End this livestream? It stays in the list as a replay."))) return;
       const { error } = await sb.rpc("live_set_status", { p_stream: b.dataset.end, p_status: "ended" });
-      if (error) { alert(error.message); return; }
+      if (error) { (await uiAlert(error.message)); return; }
       renderTeam(box, sb, t, multi);
     });
     box.querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
-      if (!confirm("Delete this livestream from the list? (The video on YouTube is not touched.)")) return;
+      if (!(await uiConfirm("Delete this livestream from the list? (The video on YouTube is not touched.)"))) return;
       const { error } = await sb.rpc("live_delete", { p_stream: b.dataset.del });
-      if (error) { alert(error.message); return; }
+      if (error) { (await uiAlert(error.message)); return; }
       renderTeam(box, sb, t, multi);
     });
 
@@ -151,7 +151,7 @@
               <div style="margin-top:.5rem"><button class="ls-b pri" data-k="golive">Go Live</button></div></div>`;
             form.querySelector('[data-k="golive"]').onclick = async () => {
               const { error: e2 } = await sb.rpc("live_set_status", { p_stream: id, p_status: "live" });
-              if (e2) { alert(e2.message); return; }
+              if (e2) { (await uiAlert(e2.message)); return; }
               renderTeam(box, sb, t, multi);
             };
             return;

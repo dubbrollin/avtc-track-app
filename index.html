@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=b3">
-<script src="theme.js?v=b3"></script>
+<script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&display=swap" rel="stylesheet">
@@ -630,7 +630,7 @@ function reflectAcctState(){
 }
 $('viaEmail').addEventListener('change',()=>$('parentAcctWrap').classList.toggle('hidden',!$('viaEmail').checked));
 $('parentGoogleBtn').onclick=async()=>{
-  if(!confirm("This will take you to Google and bring you back here — you'll need to re-fill this form afterward. Continue?")) return;
+  if(!(await uiConfirm("This will take you to Google and bring you back here — you'll need to re-fill this form afterward. Continue?"))) return;
   await sb.auth.signInWithOAuth({provider:'google', options:{redirectTo:location.href.split('#')[0]}});
 };
 $('coachGoogleBtn').onclick=async()=>{

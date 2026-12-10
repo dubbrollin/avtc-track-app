@@ -139,7 +139,7 @@ ${extras&&pending.length?`<div class="tapcard" style="border:1px solid #f59e0b;b
     const changed=dirty;
     const {error:le}=await sb.rpc('save_fee_list',{p_team:team,p_season:SEASON,p_items:list.map(x=>({id:x.id||null,name:x.name,kind:x.kind,amount:x.amount,is_percent:x.is_percent,applies:x.applies,note:x.note}))}); if(le){ toast(le.message,true); return; }
     const {error}=await sb.rpc('save_team_payment_settings',{p}); if(error){ toast(error.message,true); refresh(); return; } toast('Saved');
-    if(changed&&list.length&&confirm('Saved.\n\nPut the new list on athletes who are already registered and haven\'t paid anything yet?\n\nAthletes who have paid something or are on a payment plan are not changed.')) await applyList();
+    if(changed&&list.length&&(await uiConfirm('Saved.\n\nPut the new list on athletes who are already registered and haven\'t paid anything yet?\n\nAthletes who have paid something or are on a payment plan are not changed.'))) await applyList();
     refresh(); };
   q('psEnsure').onclick=async()=>{ if(dirty){ toast('Save your changes to the list first.',true); return; } if(await applyList()) refresh(); };
   const stripeCall=async action=>{ toast(action==='connect'?'Opening Stripe…':'Checking with Stripe…');
@@ -154,15 +154,15 @@ ${extras&&pending.length?`<div class="tapcard" style="border:1px solid #f59e0b;b
   el.onclick=async e=>{
     const pb=e.target.closest('tr[data-pay] button[data-act]');
     if(pb){ const id=pb.closest('tr').dataset.pay, p=pending.find(x=>x.id===id), f=rows.find(x=>x.id===p.fee_id)||{};
-      if(pb.dataset.act==='confirm'){ const amt=prompt(`Confirm ${money(p.amount)} by ${(PAY_METHODS.find(x=>x[0]===p.method)||[0,p.method])[1]} from ${f.first_name||''} ${f.last_name||''}'s family was received.\n\nAmount actually received:`,(+p.amount).toFixed(2)); if(amt===null) return;
+      if(pb.dataset.act==='confirm'){ const amt=(await uiPrompt(`Confirm ${money(p.amount)} by ${(PAY_METHODS.find(x=>x[0]===p.method)||[0,p.method])[1]} from ${f.first_name||''} ${f.last_name||''}'s family was received.\n\nAmount actually received:`,(+p.amount).toFixed(2))); if(amt===null) return;
         const {error}=await sb.rpc('record_fee_payment',{p_fee:p.fee_id,p_method:p.method,p_amount:+amt,p_confirm:p.id}); if(error){ toast(error.message,true); return; } toast('Recorded'); refresh(); }
-      else { const note=prompt('Mark as NOT received? The parent will see this. Note (optional):'); if(note===null) return;
+      else { const note=(await uiPrompt('Mark as NOT received? The parent will see this. Note (optional):')); if(note===null) return;
         const {error}=await sb.rpc('set_fee_payment_status',{p_payment:p.id,p_status:'void',p_note:note||null}); if(error){ toast(error.message,true); return; } toast('Marked not received'); refresh(); }
       return; }
     const b=e.target.closest('tr[data-fee] button[data-act]'); if(!b) return;
     const id=b.closest('tr').dataset.fee, r=rows.find(x=>x.id===id), act=b.dataset.act, who=`${r.first_name} ${r.last_name}`;
     if(act==='link'){ const url=new URL('pay.html',location.href); url.search='?reg='+encodeURIComponent(r.registration_id)+'&email='+encodeURIComponent(String(r.email).toLowerCase());
-      try{ await navigator.clipboard.writeText(url.href); toast('Pay link copied — paste it into a text or email'); }catch(e){ prompt('Copy this link:',url.href); } return; }
+      try{ await navigator.clipboard.writeText(url.href); toast('Pay link copied — paste it into a text or email'); }catch(e){ (await uiPrompt('Copy this link:',url.href)); } return; }
     if(act==='record'){ openModal(`<div class="tap">${STYLE}<h3 class="font-bold mb-2">Record a payment — ${esc(who)}</h3><p class="text-xs text-gray-500 mb-2">Balance ${money(r.balance)}. For money received outside the app.</p>
       <div class="grid gap-2" style="grid-template-columns:1fr 1fr"><label class="text-sm">How<br><select id="rpMethod" class="w-full">${opts(PAY_METHODS.filter(m=>m[0]!=='card'),'zelle')}</select></label><label class="text-sm">Amount $<br><input id="rpAmt" type="number" min="0.01" step="0.01" value="${(+r.balance).toFixed(2)}" class="w-full"></label>
       <label class="text-sm">Received on<br><input id="rpDate" type="date" value="${new Date().toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'})}" class="w-full"></label><label class="text-sm">Check # / confirmation<br><input id="rpRef" class="w-full"></label>
@@ -193,7 +193,7 @@ ${extras&&pending.length?`<div class="tapcard" style="border:1px solid #f59e0b;b
         box.querySelectorAll('button[data-la]').forEach(b=>b.onclick=()=>{ const tr=b.closest('tr'), a=b.dataset.la, note=tr.querySelector('[data-lf="note"]').value;
           run('fee_line_set',a==='save'?{p_line:tr.dataset.line,p_amount:+tr.querySelector('[data-lf="amt"]').value||0,p_note:note}:{p_line:tr.dataset.line,p_removed:a==='off',p_note:note}); }); };
       show(); return; }
-    if(act==='waive'){ const note=prompt(`Waive ${who}'s fee entirely? Reason:`); if(note===null) return;
+    if(act==='waive'){ const note=(await uiPrompt(`Waive ${who}'s fee entirely? Reason:`)); if(note===null) return;
       const {error}=await sb.rpc('set_athlete_fee',{p_fee:id,p_amount:0,p_note:note||null,p_waive:true}); if(error){ toast(error.message,true); return; } toast('Fee waived'); refresh(); }
   };
 };
@@ -210,7 +210,7 @@ window.mountParentSignup=async function(el, ctx){
   <td>${on?`<select data-picks>${[1,2,3].map(k=>`<option value="${k}" ${k===n?'selected':''}>${k} event${k>1?'s':''}</option>`).join('')}</select>`:'<span class="text-xs text-gray-400">—</span>'}</td>
   <td><button ${btn('lite',`data-pe="${on?'off':'on'}"`)}>${on?'Switch to: only ask if coming':'Switch to: let parents pick events'}</button></td></tr>`; }).join('')||'<tr><td colspan="5" class="text-gray-500">No team.</td></tr>'}</tbody></table></div>`;
   el.onclick=async e=>{ const pe=e.target.closest('button[data-pe]'); if(!pe) return; const team=pe.closest('tr').dataset.team, on=pe.dataset.pe==='on', tn=teamName(ctx,team);
-    if(!confirm(on?`${tn}: parents will say whether their athlete is coming AND pick the events they'd like (you choose how many). The coaches still do the entering.`:`${tn}: parents will ONLY say whether their athlete is coming. The coaches choose the events.`)) return;
+    if(!(await uiConfirm(on?`${tn}: parents will say whether their athlete is coming AND pick the events they'd like (you choose how many). The coaches still do the entering.`:`${tn}: parents will ONLY say whether their athlete is coming. The coaches choose the events.`))) return;
     const {error}=await sb.rpc('set_parent_entry',{p_team:team,p_on:on,p_picks:on?2:null}); if(error){ toast(error.message,true); return; } toast('Saved'); window.mountParentSignup(el,ctx); };
   el.onchange=async e=>{ const sel=e.target.closest('select[data-picks]'); if(!sel) return; const team=sel.closest('tr').dataset.team;
     const {error}=await sb.rpc('set_parent_entry',{p_team:team,p_on:true,p_picks:+sel.value}); if(error){ toast(error.message,true); return; } toast(`Parents may pick up to ${sel.value} event${+sel.value>1?'s':''}`); window.mountParentSignup(el,ctx); };
@@ -258,7 +258,7 @@ window.mountTeamMessaging=async function(el, ctx){
     if(o){ const team=o.closest('tr').dataset.team, card=el.querySelector('[data-id="msgViewCard"]'); card.classList.remove('hide'); el.querySelector('[data-id="msgViewTitle"]').textContent=teamName(ctx,team)+' — chats';
       await window.mountMessenger(el.querySelector('[data-id="msgView"]'),{sb,team,lockTeam:true}); card.scrollIntoView({behavior:'smooth',block:'start'}); return; }
     const b=e.target.closest('button[data-msg]'); if(!b) return; const team=b.closest('tr').dataset.team, go=b.dataset.msg==='on', tn=teamName(ctx,team);
-    if(!confirm(go?`Switch the paid team extras ON for ${tn}? Team Messenger appears on their dashboards right away, and they can take and track payments.`:`Switch the paid team extras OFF for ${tn}? Their chats are hidden (every message is kept) and parents can no longer pay through the app.`)) return;
+    if(!(await uiConfirm(go?`Switch the paid team extras ON for ${tn}? Team Messenger appears on their dashboards right away, and they can take and track payments.`:`Switch the paid team extras OFF for ${tn}? Their chats are hidden (every message is kept) and parents can no longer pay through the app.`))) return;
     const {error}=await sb.rpc('msg_set_enabled',{p_team:team,p_on:go}); if(error){ toast(error.message,true); return; } toast(go?'Switched on — their team admin now sees a "Set up Stripe" link on the Coach Dashboard and Paid extras tab':'Switched off'); window.mountTeamMessaging(el,ctx); };
 };
 })();
