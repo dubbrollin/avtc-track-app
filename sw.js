@@ -1,15 +1,16 @@
-// Service worker for the installable app. Pages and app files are fetched fresh whenever there is a connection
-// (so every push shows up right away) and the last good copy is kept for when there isn't.
+// Service worker for the installable app. Pages and app files open from the saved copy straight away and are refreshed
+// in the background; a new release (new VERSION) saves the whole set fresh and the page offers a one-tap refresh.
 // Supabase (all app data, sign-in, uploads) is never cached â€” it always goes straight to the network.
-var VERSION = 'vyc-app-103';
+var VERSION = 'vyc-app-104';
 var SHELL = ['./', 'home.html', 'index.html', 'parent.html', 'coach.html', 'entries.html', 'results.html', 'labels.html', 'labels.js', 'staging.html', 'staging.js', 'calls.html', 'callboard.html', 'schedule.html', 'team.html', 'vus.html', 'howto.html', 'faq.html', 'team-hub.js',
   'tw.css', 'dialog.js', 'theme.css', 'theme.js', 'config.js', 'shared.js', 'events.js', 'logo.png', 'manifest.webmanifest',
+  'admin.html', 'meets-admin.html', 'pay.html', 'messenger.js', 'imports.js', 'league-records.js', 'live-connect.js', 'livestream.js', 'payments.js', 'pdf.js', 'results.js', 'team-admin-panels.js', 'icons/favicon-32.png', 'img/staging-field.jpg', 'img/staging-heats.jpg', 'img/staging-track.jpg',
   'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 var CDN = ['cdn.tailwindcss.com', 'cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) {
-    return Promise.all(SHELL.map(function (u) { return c.add(u).catch(function () {}); }));
+    return Promise.all(SHELL.map(function (u) { return c.add(new Request(u, { cache: 'reload' })).catch(function () {}); }));
   }).then(function () { return self.skipWaiting(); }));
 });
 
@@ -25,14 +26,22 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(req.url);
   // On the server (vycregistration.avyouthathletics.org) app data, sign-in, uploads, live updates and functions share this address: never cache them.
   if (url.origin === self.location.origin && /^\/(rest|auth|storage|realtime|functions)\/v1\//.test(url.pathname)) return;
-  // Same-site pages and files: network first (always checked with the server, so a new version is never hidden by the browser's cache), fall back to the saved copy, then to the Home page.
+  // Same-site pages and files: the saved copy opens at once, so a weak signal at a meet never leaves a blank screen,
+  // and a fresh copy is fetched in the background for next time. Saved by address without the ?part, because pages read
+  // that part themselves (coach.html?club=a and ?club=b are the same file). With nothing saved yet, wait for the network,
+  // and fall back to Home when there is none. Each release bumps VERSION, which saves the whole new set in one go.
   if (url.origin === self.location.origin) {
-    e.respondWith(fetch(req, { cache: 'no-cache' }).then(function (res) {
-      if (res && res.ok) { var copy = res.clone(); caches.open(VERSION).then(function (c) { c.put(req, copy); }); }
-      return res;
-    }).catch(function () {
-      return caches.match(req, { ignoreSearch: true }).then(function (hit) {
-        return hit || (req.mode === 'navigate' ? caches.match('home.html') : Response.error());
+    var key = url.origin + url.pathname;
+    e.respondWith(caches.open(VERSION).then(function (c) {
+      return c.match(key).then(function (hit) {
+        var net = fetch(req, { cache: 'no-cache' }).then(function (res) {
+          if (res && res.ok && !res.redirected) c.put(key, res.clone());
+          return res;
+        });
+        if (hit) { e.waitUntil(net.catch(function () {})); return hit; }
+        return net.catch(function () {
+          return req.mode === 'navigate' ? c.match(url.origin + '/home.html') : Response.error();
+        });
       });
     }));
     return;

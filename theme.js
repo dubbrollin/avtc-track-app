@@ -34,6 +34,19 @@
 (function(){
   if('serviceWorker' in navigator && location.protocol!=='file:'){
     window.addEventListener('load',function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+    // Pages open from the saved copy, so after a release this visit may still be the old version. When the new version
+    // takes over, offer a one-tap refresh instead of reloading by itself (that could lose something being typed).
+    if(navigator.serviceWorker.controller){
+      navigator.serviceWorker.addEventListener('controllerchange',function(){ try{
+        if(document.getElementById('appUpdated')) return;
+        var t=document.createElement('button'); t.type='button'; t.id='appUpdated';
+        t.textContent='App updated \u00b7 Tap to refresh';
+        t.style.cssText='position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147483000;'+
+          'padding:12px 20px;border:0;border-radius:999px;background:#111827;color:#fff;font:600 15px/1.2 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';
+        t.addEventListener('click',function(){ location.reload(); });
+        document.body.appendChild(t);
+      }catch(e){} });
+    }
   }
   var deferred=null;
   var standalone=function(){ return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; };
