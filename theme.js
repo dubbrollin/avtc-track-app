@@ -94,27 +94,62 @@
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',draw); else draw();
 })();
 
-// Comfort pass (2026-11-12), look-only: (1) a bare "Loading…" line is shown as soft placeholder bars (screen readers still hear
-// "Loading…"); (2) the browser's own "Failed to fetch" wording, wherever a page prints it, is swapped for plain words.
+// Comfort pass (2026-11-12, widened 2026-12-10), look-only. Screen readers still hear the page's own words throughout.
+// (1) A bare "Loading…" line is shown as soft placeholder bars. Any other loading message (a card or table cell that says
+//     "Loading…", "Loading team page…", "Loading results…") gets a small spinning ring beside its words, so nothing looks frozen.
+// (2) When something is still loading after 15 seconds, one "Still loading" line (one per page) with a Try again button (reloads the page): on a weak
+//     signal at a meet, a request can hang with no error.
+// (3) The browser's own "Failed to fetch" wording, wherever a page prints it, is swapped for plain words.
 (function(){
+  var P='vyc', BARS=P+'-loading', BUSY=P+'-busy', SLOW=P+'-slow', WAIT=15000;
   var NET=/(TypeError: )?(Failed to fetch|NetworkError when attempting to fetch resource\.?|Load failed)\.?/g;
   var SAY="can't reach the server. Check your internet connection, then reload the page.";
-  function tidy(root){ try{
-    if(!root||root.nodeType!==1) return;
-    var ps=root.matches&&root.matches('p,div,span,td')?[root]:[]; ps=ps.concat([].slice.call(root.querySelectorAll('p,td')));
-    ps.forEach(function(p){ if(p.tagName!=='P') return;
-      var on=!p.childElementCount&&/^Loading(…|\\.\\.\\.)?$/.test((p.textContent||'').trim());
-      if(on&&!p.classList.contains('vyc-loading')){ p.classList.add('vyc-loading'); p.setAttribute('role','status'); }
-      else if(!on&&p.classList.contains('vyc-loading')){ p.classList.remove('vyc-loading'); p.removeAttribute('role'); } });
-    var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null), n;
-    while((n=w.nextNode())){ if(n.nodeValue&&n.nodeValue.search(NET)>-1){ NET.lastIndex=0; n.nodeValue=n.nodeValue.replace(NET,SAY); } NET.lastIndex=0; }
+  var BARE=/^Loading(…|\.\.\.)?$/, WORDS=/^Loading\b.{0,40}?(…|\.\.\.)$/, TAGS={P:1,DIV:1,TD:1,SPAN:1,LI:1};
+  function kind(el){ if(!TAGS[el.tagName]||el.childElementCount) return '';
+    var t=(el.textContent||'').trim(); if(t.length>48) return '';
+    if(BARE.test(t)) return el.tagName==='P'?BARS:BUSY;
+    return WORDS.test(t)?BUSY:''; }
+  function hintOf(el){ var h=el.nextElementSibling; return h&&h.classList.contains(SLOW)?h:null; }
+  function unflag(el){ el.classList.remove(BARS); el.classList.remove(BUSY); el.removeAttribute('data-busy-since');
+    if(el.getAttribute('role')==='status') el.removeAttribute('role'); var h=hintOf(el); if(h) h.remove(); }
+  function flag(el,k){ if(el.classList.contains(k)) return; unflag(el); el.classList.add(k);
+    if(!el.getAttribute('role')) el.setAttribute('role','status'); el.setAttribute('data-busy-since',String(Date.now())); }
+  function tidy(roots){ try{
+    // Anything flagged earlier that has finished loading goes back to normal.
+    [].forEach.call(document.querySelectorAll('.'+BARS+',.'+BUSY),function(el){ if(kind(el)!==(el.classList.contains(BARS)?BARS:BUSY)) unflag(el); });
+    roots.forEach(function(root){
+      if(!root||root.nodeType!==1||!root.isConnected) return;
+      if((root.textContent||'').indexOf('Loading')>-1){
+        var list=[root].concat([].slice.call(root.querySelectorAll('p,div,td,span,li')));
+        list.forEach(function(el){ var k=kind(el); if(k) flag(el,k); });
+      }
+      var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null), n;
+      while((n=w.nextNode())){ if(n.nodeValue&&n.nodeValue.search(NET)>-1){ NET.lastIndex=0; n.nodeValue=n.nodeValue.replace(NET,SAY); } NET.lastIndex=0; }
+    });
   }catch(e){} }
+  function slowCheck(){ try{
+    [].forEach.call(document.querySelectorAll('.'+SLOW),function(h){ var p=h.previousElementSibling;
+      if(!p||!(p.classList.contains(BARS)||p.classList.contains(BUSY))) h.remove(); });
+    if(document.querySelector('.'+SLOW)) return;   // one line per page is enough
+    [].some.call(document.querySelectorAll('.'+BARS+',.'+BUSY),function(el){
+      if(el.tagName!=='P'&&el.tagName!=='DIV') return false;
+      if(Date.now()-Number(el.getAttribute('data-busy-since')||Date.now())<WAIT) return false;
+      var h=document.createElement('div'); h.className=SLOW; h.setAttribute('role','status');
+      h.innerHTML='<span>Still loading. The signal may be weak.</span> <button type="button">Try again</button>';
+      h.querySelector('button').addEventListener('click',function(){ location.reload(); });
+      el.parentNode.insertBefore(h,el.nextSibling); return true;
+    });
+  }catch(e){} }
+  var queued=[], pending=false;
+  function queue(n){ if(n) queued.push(n.nodeType===1?n:n.parentNode); if(pending) return; pending=true;
+    setTimeout(function(){ pending=false; var r=queued; queued=[]; tidy(r); },50); }
   function start(){ try{
-    tidy(document.body);
+    tidy([document.body]);
     new MutationObserver(function(ms){ ms.forEach(function(m){
-      if(m.type==='characterData'){ tidy(m.target.parentNode); return; }
-      [].forEach.call(m.addedNodes,function(n){ tidy(n.nodeType===1?n:n.parentNode); }); }); })
+      queue(m.type==='characterData'?m.target.parentNode:m.target);
+      [].forEach.call(m.addedNodes,function(n){ queue(n); }); }); })
       .observe(document.body,{childList:true,subtree:true,characterData:true});
+    setInterval(slowCheck,2000);
   }catch(e){} }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
 })();

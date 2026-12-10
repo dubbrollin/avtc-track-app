@@ -170,11 +170,20 @@ body .vyc-loading{position:relative;color:transparent!important;user-select:none
     linear-gradient(var(--line),var(--line)) 0 70px/74% 14px no-repeat}
 body .vyc-loading::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.75) 50%,transparent 70%);transform:translateX(-100%);animation:vyc-sweep 1.4s ease-in-out infinite}
 @keyframes vyc-sweep{to{transform:translateX(100%)}}
+/* Any other loading message: a small spinning ring beside its words (2026-12-10) */
+body .vyc-busy::before{content:"";display:inline-block;width:.95em;height:.95em;margin-right:.5em;vertical-align:-.12em;border-radius:50%;
+  border:2px solid var(--line);border-top-color:var(--brand,#1d4ed8);animation:vyc-spin .8s linear infinite}
+@keyframes vyc-spin{to{transform:rotate(360deg)}}
+/* Still loading after 15 seconds: a plain line with a Try again button */
+body .vyc-slow{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;margin:.5rem 0;padding:.6rem .75rem;border-radius:8px;
+  background:var(--soft,#F7F9FC);border:1px solid var(--line);color:var(--muted,#5B6878);font-size:.95rem}
+body .vyc-slow button{min-height:40px;padding:.4rem 1rem;border-radius:8px;border:1px solid var(--field,#C7D1DE);background:#fff;color:var(--ink,#0F1B2D);font-weight:600;cursor:pointer}
 
 /* people who ask their device for less motion get none */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
   body .vyc-loading::after{display:none}
+  body .vyc-busy::before{animation:none;border-top-color:var(--line)}
 }
 
 /* ---------- registration forms, second pass (2026-11-12): answers you can hit with a thumb ---------- */
