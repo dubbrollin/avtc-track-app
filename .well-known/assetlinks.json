@@ -7,7 +7,10 @@
       "namespace": "android_app",
       "package_name": "com.warnerlegacyholdings.vyctrack",
       "sha256_cert_fingerprints": [
-        "C3:C1:72:95:92:EC:45:74:B2:62:25:42:C5:3B:9F:2B:5F:AF:61:94:A9:0C:F5:CB:80:43:C2:72:A8:B9:89:DA"
+        "C3:C1:72:95:92:EC:45:74:B2:62:25:42:C5:3B:9F:2B:5F:AF:61:94:A9:0C:F5:CB:80:43:C2:72:A8:B9:89:DA",
+        "AF:EF:15:F7:27:1D:D7:7D:93:DF:16:7D:E6:D4:B3:C4:BF:18:1B:40:9F:C9:7F:B1:70:45:9E:2F:06:E1:5F:F3",
+        "A1:A2:0D:7D:C2:10:7D:6D:F5:46:96:8A:8A:97:A5:75:66:C8:20:4B:25:CE:12:E3:78:1C:FE:44:FD:50:FF:7C",
+        "8E:5E:2B:DB:64:FB:C8:34:21:0A:34:51:87:5C:AA:9E:D4:07:C1:6A:B5:40:D5:9A:BE:6F:A2:17:46:EB:D8:28"
       ]
     }
   }
