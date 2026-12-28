@@ -48,4 +48,4 @@ Done: upload key made and bundle signed; privacy page published; app created; bu
 3. Publishing overview: send for review.
 4. When approved: set PLAY_STORE_URL in the server's config.js so the card says "Get it on Google Play".
 
-Risk: team chat has message removal and mute but no "report" or "block user". Google's user-content policy asks for both.
+Team chat report and block are live (December 27, 2026). The saved content rating still answers No to block users and report users: submit a new questionnaire (App content > Content ratings) with both Yes. It asks to accept the IARC terms again, which needs the owner's yes. Not checked: whether users accept terms defining objectionable content before posting, which Google's user-content policy also asks for.
