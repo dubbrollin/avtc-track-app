@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=b4">
-<script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b4"></script>
+<script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b5"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script><script src="shared.js"></script>
 <style>
@@ -42,19 +42,12 @@
 </div></header>
 
 <div class="max-w-3xl mx-auto p-3">
+  <div id="getApp" hidden></div>
   <div class="card text-center">
     <img id="logoImg" src="logo.png" alt="Valley Youth Conference logo" style="max-height:120px;margin:0 auto 10px" onload="this.style.display='block'" onerror="this.style.display='none'">
     <h1 class="text-2xl font-bold">Valley Youth Conference</h1>
     <p class="text-gray-600 mt-1">Youth track &amp; field for the Antelope Valley and San Fernando Valley — regular season and the Valley United Striders postseason team.</p>
     <p class="text-sm mt-2"><a class="text-blue-600 underline" href="https://valleyconference.org/" target="_blank">Conference rules, policies &amp; more at valleyconference.org →</a></p>
-  </div>
-
-  <style>#getApp:not([hidden]){display:flex;gap:12px;align-items:center;flex-wrap:wrap}</style>
-  <div id="getApp" class="card mt-3" hidden>
-    <img src="icons/icon-192.png" alt="" width="52" height="52" style="border-radius:12px">
-    <div style="flex:1;min-width:200px"><div class="font-bold">Get the VYC Track app</div>
-      <p class="text-sm text-gray-600" data-how></p></div>
-    <button type="button" class="btn bg-blue-600 text-white px-4 py-2" data-install hidden>Install app</button>
   </div>
 
   <div id="signInCard" class="card mt-3">

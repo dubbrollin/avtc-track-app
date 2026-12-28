@@ -48,23 +48,51 @@
       }catch(e){} });
     }
   }
-  var deferred=null;
+  var deferred=null, open=false;
+  var APP_NAME='VYC Track';
   var standalone=function(){ return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; };
   var ua=navigator.userAgent||'', ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  var android=/Android/i.test(ua), inApp=/FBAN|FBAV|FB_IAB|Instagram|Line\/|TikTok|musical_ly|Snapchat|GSA\//i.test(ua);
+  var CSS='#getApp[hidden]{display:none!important}'+
+    '#getApp{display:block;background:#001C3B;color:#fff;border-radius:14px;padding:16px;margin:0 0 14px;box-shadow:0 4px 14px rgba(0,28,59,.25)}'+
+    '#getApp .ga-top{display:flex;gap:12px;align-items:center}'+
+    '#getApp img{width:56px;height:56px;border-radius:13px;flex:none}'+
+    '#getApp .ga-title{font-size:19px;font-weight:800;line-height:1.2;color:#fff}'+
+    '#getApp .ga-sub{font-size:14px;line-height:1.35;color:#cbd5e1;margin-top:2px}'+
+    '#getApp .ga-btn{display:flex;width:100%;align-items:center;justify-content:center;gap:8px;min-height:52px;margin-top:12px;border:0;border-radius:11px;'+
+      'background:#fbbf24;color:#111827;font-weight:800;font-size:17px;cursor:pointer;text-decoration:none}'+
+    '#getApp .ga-how{margin:12px 0 0;padding:12px 14px 12px 34px;background:#fff;color:#111827;border-radius:11px;font-size:15px;line-height:1.5;list-style:decimal}'+
+    '#getApp .ga-how li{margin:4px 0;list-style:decimal}';
+  // What this phone should be offered: the Google Play app, the browser's one-tap install, or the steps.
+  function offer(){
+    var play=(window.APP_CONFIG&&window.APP_CONFIG.PLAY_STORE_URL)||'';
+    if(android&&play) return {play:play, label:'Get it on Google Play', sub:'Free. Meets, results, messages and your athletes, one tap from your home screen.'};
+    if(deferred) return {install:true, label:'Install the app', sub:'Free, one tap. It goes on your home screen like any other app.'};
+    var steps;
+    if(inApp) steps=['You are inside another app\u2019s browser. Tap the <b>\u22ef</b> or <b>\u22ee</b> menu and choose <b>Open in '+(ios?'Safari':'Chrome')+'</b>.','Then tap the yellow button here again.'];
+    else if(ios) steps=['Tap the <b>Share</b> button (the square with an arrow) at the bottom or top of Safari.','Scroll down and tap <b>Add to Home Screen</b>.','Tap <b>Add</b>. Open the app from its new icon.'];
+    else if(android) steps=['Tap the <b>\u22ee</b> menu at the top right of your browser.','Tap <b>Install app</b> or <b>Add to Home screen</b>.','Open the app from its new icon.'];
+    else steps=['On your phone, open <b>'+location.host+'</b>.','Tap the yellow <b>Put the app on my phone</b> button there.'];
+    return {steps:steps, label:ios?'Add it to my iPhone':android?'Add it to my phone':'Put the app on my phone', sub:'Free. No app store needed: it takes about 10 seconds.'};
+  }
   function draw(){ try{
     var box=document.getElementById('getApp'); if(!box) return;
-    if(standalone()){ box.hidden=true; return; }
-    var btn=box.querySelector('[data-install]'), how=box.querySelector('[data-how]');
+    if(standalone()||(window.ORG&&window.ORG.inStoreApp)){ box.hidden=true; return; } // already in the app (home-screen or Google Play app)
+    if(!document.getElementById('gaCss')){ var s=document.createElement('style'); s.id='gaCss'; s.textContent=CSS; document.head.appendChild(s); }
+    var o=offer();
+    var btn=o.play?'<a class="ga-btn" href="'+o.play+'" target="_blank" rel="noopener">\uD83D\uDCF2 '+o.label+'</a>'
+      :'<button type="button" class="ga-btn"'+(o.install?' data-install':' data-steps aria-expanded="'+open+'"')+'>\uD83D\uDCF2 '+o.label+'</button>';
+    box.innerHTML='<div class="ga-top"><img src="icons/icon-192.png" alt=""><div><div class="ga-title">Get the '+APP_NAME+' app on your phone</div>'+
+      '<div class="ga-sub">'+o.sub+'</div></div></div>'+btn+
+      (o.steps&&open?'<ol class="ga-how">'+o.steps.map(function(t){ return '<li>'+t+'</li>'; }).join('')+'</ol>':'');
     box.hidden=false;
-    if(deferred){ btn.hidden=false; how.textContent='One tap and it lives on your home screen like any other app.'; }
-    else if(ios){ btn.hidden=true; how.innerHTML='On iPhone / iPad: open this page in <b>Safari</b>, tap the <b>Share</b> button (square with an arrow), then <b>Add to Home Screen</b>.'; }
-    else { btn.hidden=true; how.innerHTML='Open your browser menu (<b>⋮</b>) and choose <b>Install app</b> or <b>Add to Home screen</b>.'; }
   }catch(e){} }
   window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); deferred=e; draw(); });
   window.addEventListener('appinstalled',function(){ deferred=null; var b=document.getElementById('getApp'); if(b) b.hidden=true; });
   document.addEventListener('click',function(e){
-    var t=e.target.closest&&e.target.closest('#getApp [data-install]'); if(!t||!deferred) return;
-    deferred.prompt(); deferred.userChoice.finally(function(){ deferred=null; draw(); });
+    var t=e.target.closest&&e.target.closest('#getApp button'); if(!t) return;
+    if(t.hasAttribute('data-steps')){ open=!open; draw(); return; }
+    if(t.hasAttribute('data-install')&&deferred){ deferred.prompt(); deferred.userChoice.finally(function(){ deferred=null; draw(); }); }
   });
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',draw); else draw();
 })();
