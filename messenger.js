@@ -90,6 +90,8 @@ const HTML=`
     <button data-tm="newBtn" class="tm-sbtn tm-pri tm-hide">+ Group</button>
     <button data-tm="dmBtn" class="tm-sbtn tm-pri tm-hide">+ Direct message</button>
     <button data-tm="permBtn" class="tm-sbtn tm-lite tm-hide">Coach permissions</button>
+    <button data-tm="reportsBtn" class="tm-sbtn tm-pri tm-hide"></button>
+    <button data-tm="blockedBtn" class="tm-sbtn tm-lite tm-hide"></button>
     <button data-tm="allDivBtn" class="tm-sbtn tm-lite tm-hide">+ A group for every division</button>
     <span style="flex:1"></span>
     <button data-tm="alertsBtn" class="tm-sbtn tm-lite">🔔 My alerts</button>
@@ -183,6 +185,7 @@ window.mountMessenger=async function(root, opts){
     if(error){ toast(clean(error),true); return; }
     chans=data||[];
     hide('newBtn',!mgr); hide('permBtn',!mgr); hide('allDivBtn',!mgr); hide('dmBtn',!canStart());
+    loadSafety();
     const row=c=>`<button type="button" class="tm-chan ${cur===c.id?'sel':''}" data-ch="${c.id}">
         <div class="nm"><span>${esc(c.name)}</span>${c.archived?'<span class="tm-pill">closed</span>':''}${c.muted?'<span class="tm-pill" title="Muted — no alerts for this chat" style="background:none;padding:0">🔕</span>':''}${c.unread&&cur!==c.id?`<span class="tm-unread">${c.unread}</span>`:''}</div>
         <div class="pv">${c.last_at?`<b>${esc((c.last_sender||'').split(' ')[0])}:</b> ${esc(c.last_body)}`:esc(who(c))}</div></button>`;
@@ -395,9 +398,11 @@ window.mountMessenger=async function(root, opts){
       p.onclick=ev=>{ const b=ev.target.closest('button'); if(!b) return; if(b.hasAttribute('data-more')){ b.outerHTML=MORE.map(x=>`<button type="button" data-e="${x}">${x}</button>`).join(''); return; } react(rb.dataset.rx,b.dataset.e); }; return; }
     const mb=e.target.closest('[data-menu]'); if(mb){ if(pop&&pop.dataset.for==='mn'+mb.dataset.menu) return closePop();
       const m=msgs.find(x=>x.id===mb.dataset.menu), c=chans.find(x=>x.id===cur)||{}; if(!m) return;
-      const p=openPop(mb,'menu',(c.can_post?`<button type="button" data-act="reply">↩ Reply</button>`:'')+(m.body?`<button type="button" data-act="copy">⎘ Copy</button>`:'')+((m.sender_id===uid||c.can_manage)?`<button type="button" class="bad" data-act="del">🗑 Remove</button>`:'')); p.dataset.for='mn'+mb.dataset.menu;
+      const p=openPop(mb,'menu',(c.can_post?`<button type="button" data-act="reply">↩ Reply</button>`:'')+(m.body?`<button type="button" data-act="copy">⎘ Copy</button>`:'')+(m.sender_id!==uid?`<button type="button" data-act="report">⚑ Report message</button><button type="button" data-act="block">🚫 Block ${esc(String(m.sender_name||'this person').split(' ')[0])}</button>`:'')+((m.sender_id===uid||c.can_manage)?`<button type="button" class="bad" data-act="del">🗑 Remove</button>`:'')); p.dataset.for='mn'+mb.dataset.menu;
       p.onclick=async ev=>{ const b=ev.target.closest('[data-act]'); if(!b) return; closePop();
         if(b.dataset.act==='reply') return setReply(m);
+        if(b.dataset.act==='report') return reportForm(m);
+        if(b.dataset.act==='block') return blockSender(m);
         if(b.dataset.act==='copy'){ try{ await navigator.clipboard.writeText(m.body); toast('Copied'); }catch(e){ toast('Could not copy on this device',true); } return; }
         if(!(await uiConfirm('Remove this message for everyone?'))) return;
         const paths=(m.attachments||[]).map(a=>a.path); if(paths.length){ try{ await sb.storage.from(BUCKET).remove(paths); }catch(e){} }
@@ -483,6 +488,49 @@ window.mountMessenger=async function(root, opts){
     .on('postgres_changes',{event:'*',schema:'public',table:'msg_polls'},()=>{ if(cur&&cur!==ALL) loadMessages(); }).subscribe(); }catch(e){} }
   S.timer=setInterval(refresh,25000);
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refresh(); });
+
+  /* ---------- report a message, block a person ---------- */
+  let openReports=[], blocked=[];
+  async function loadSafety(){
+    const t=team, [r,b]=await Promise.all([mgr?sb.rpc('msg_reports_open',{p_team:t}):Promise.resolve({data:[]}), sb.rpc('msg_my_blocks')]);
+    if(t!==team) return;
+    openReports=(!r.error&&r.data)||[]; blocked=(!b.error&&b.data)||[];
+    $('reportsBtn').textContent=`⚑ Reports (${openReports.length})`; hide('reportsBtn',!openReports.length);
+    $('blockedBtn').textContent=`Blocked (${blocked.length})`; hide('blockedBtn',!blocked.length);
+  }
+  function reportForm(m){
+    openModal(`<h2 class="font-bold text-lg mb-2">Report this message</h2><p class="text-sm text-gray-600 mb-2">Your team admins will see the message, your name and what you write here.</p>
+      <textarea data-p="why" maxlength="500" rows="3" class="border rounded p-2 w-full text-sm" placeholder="What's wrong? (optional)"></textarea>
+      <div class="flex gap-2 mt-3"><button class="tm-btn tm-pri" data-p="send">Send report</button><button class="tm-btn tm-lite" data-close>Cancel</button></div>`);
+    q('[data-p="send"]').onclick=async()=>{ const {error}=await sb.rpc('msg_report',{p_message:m.id,p_reason:q('[data-p="why"]').value.trim()});
+      if(error){ toast(clean(error),true); return; } closeModal(); toast('Report sent to your team admins'); loadSafety(); };
+  }
+  async function blockSender(m){
+    if(!(await uiConfirm(`Block ${m.sender_name}? You won't see their messages or get alerts from them. You can unblock them at any time.`))) return;
+    const {error}=await sb.rpc('msg_block',{p_message:m.id}); if(error){ toast(clean(error),true); return; }
+    toast(`${m.sender_name} is blocked`); await afterBlockChange();
+  }
+  async function afterBlockChange(){ quoted={}; loadMessages.sig=drawHistory.sig=''; await loadChannels(); await loadSafety(); if(cur===ALL) await drawHistory(); else if(cur) await loadMessages(true); }
+  $('blockedBtn').onclick=()=>{
+    openModal(`<h2 class="font-bold text-lg mb-2">Blocked people</h2>${blocked.map(b=>`<div class="flex justify-between items-center gap-3 py-1"><span>${esc(b.name)}</span><button class="tm-sbtn tm-lite" data-unblock="${b.user_id}">Unblock</button></div>`).join('')}
+      <div class="mt-3"><button class="tm-btn tm-lite" data-close>Close</button></div>`);
+    $('modalBox').querySelectorAll('[data-unblock]').forEach(x=>x.onclick=async()=>{ const {error}=await sb.rpc('msg_unblock',{p_user:x.dataset.unblock});
+      if(error){ toast(clean(error),true); return; } closeModal(); await afterBlockChange(); });
+  };
+  $('reportsBtn').onclick=async()=>{
+    await signAll(openReports);
+    openModal(`<h2 class="font-bold text-lg mb-2">Reported messages</h2>${openReports.map(r=>`<div class="border rounded p-2 mb-2 text-sm">
+        <div class="text-gray-500">${esc(r.channel_name)} · ${new Date(r.created_at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</div>
+        <div class="my-1"><b>${esc(r.sender_name)}:</b> ${esc(r.body)}</div>${(r.attachments||[]).length?`<div class="tm-atts">${r.attachments.map(attHtml).join('')}</div>`:''}
+        <div>Reported by ${esc(r.reporter_name)}${r.reason?`: “${esc(r.reason)}”`:''}</div>
+        <div class="flex gap-2 mt-2"><button class="tm-sbtn tm-pri" data-rep="${r.id}" data-rm="1">Remove message</button><button class="tm-sbtn tm-lite" data-rep="${r.id}">Dismiss</button></div></div>`).join('')}
+      <div class="mt-3"><button class="tm-btn tm-lite" data-close>Close</button></div>`);
+    $('modalBox').querySelectorAll('[data-rep]').forEach(x=>x.onclick=async()=>{ const r=openReports.find(y=>y.id===x.dataset.rep), remove=!!x.dataset.rm; if(!r) return;
+      if(remove){ if(!(await uiConfirm('Remove this message for everyone?'))) return;
+        const paths=(r.attachments||[]).map(a=>a.path); if(paths.length){ try{ await sb.storage.from(BUCKET).remove(paths); }catch(e){} } }
+      const {error}=await sb.rpc('msg_report_resolve',{p_report:r.id,p_remove:remove}); if(error){ toast(clean(error),true); return; }
+      closeModal(); toast(remove?'Message removed':'Report dismissed'); loadMessages.sig=''; await loadSafety(); if(cur&&cur!==ALL) await loadMessages(true); });
+  };
 
   /* ---------- pop-up boxes ---------- */
   function openModal(html){ $('modalBox').innerHTML=html; $('modal').style.display='flex'; }
