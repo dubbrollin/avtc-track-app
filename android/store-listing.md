@@ -40,12 +40,11 @@ Public pages only, no athlete names. Remake with `python store-screenshots.py`.
 ## Where it stands (2026-12-28)
 Play Console app ID 4975754817456808804.
 
-Sent for review December 28: production release 1 (1.0.0, United States), store listing, sign in details, data safety, target audience and the other App content declarations.
+First submission is published: Production shows Active, release 1 (1.0.0), United States. The public page https://play.google.com/store/apps/details?id=com.warnerlegacyholdings.vyctrack still said "not found" right after.
 
-New content rating submitted December 28, 1:55 PM, with block users and report users both Yes (ratings unchanged: ESRB Everyone, PEGI 3). It is saved in Publishing overview but NOT sent for review: sending it now cancels and restarts the review in progress.
+The new content rating (block users and report users both Yes) was sent for review December 28 after that. No review had to be restarted.
 
 ## Still to do
-1. Send the content rating change from Publishing overview (after the current review finishes, or now if the owner accepts the restart).
-2. When approved: set PLAY_STORE_URL in the server's config.js so the card says "Get it on Google Play".
+1. When the public store page loads: set PLAY_STORE_URL in the server's config.js so the card says "Get it on Google Play".
 
 Not checked: whether users accept terms defining objectionable content before posting, which Google's user-content policy also asks for.
