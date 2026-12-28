@@ -8,6 +8,7 @@ window.APP_CONFIG = {
   STATE: "CA",
   SEED_WRITE_IN: "coaches",  // who may type a seed time when an athlete has no recorded result: "coaches" or "parents"
   SEASON_YEAR: 2027,
+  PLAY_STORE_URL: "https://play.google.com/store/apps/details?id=com.warnerlegacyholdings.vyctrack",  // the Google Play listing; Android phones get a "Get it on Google Play" button
   // App notifications (web push) public key — the matching PRIVATE key is a msg-notify secret, never in this file.
   LOOK_AROUND: false, // "Look around without an account" buttons — off: the demo logins were switched off in the 2026-11-04 security pass
   VAPID_PUBLIC_KEY: "BIVCORMkf6OBKFUcpaOM-wkBGoc1LOVzWLYf9Q5rEC2TnMEAIfkagW0o95w_UsUZbD6kuH57QpjBQNqeqJwSyzg"

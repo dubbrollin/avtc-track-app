@@ -44,7 +44,7 @@ First submission is published: Production shows Active, release 1 (1.0.0), Unite
 
 The new content rating (block users and report users both Yes) was sent for review December 28 after that. No review had to be restarted.
 
-## Still to do
-1. When the public store page loads: set PLAY_STORE_URL in the server's config.js so the card says "Get it on Google Play".
+## Done since
+The public page loads (December 28). PLAY_STORE_URL is set in the server's config.js and the repo's, so Android phones see "Get it on Google Play" on Home and the parent portal; iPhones still see "Add it to my iPhone".
 
 Not checked: whether users accept terms defining objectionable content before posting, which Google's user-content policy also asks for.
