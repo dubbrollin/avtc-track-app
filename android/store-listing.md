@@ -1,4 +1,4 @@
-# Google Play store listing: VYC Track & Field (draft, 2026-12-27)
+# Google Play store listing: VYC Track & Field (2026-12-27)
 
 **App name (30 max):** VYC Track & Field
 **Package:** com.warnerlegacyholdings.vyctrack (version 1.0.0, code 1). Permanent once uploaded.
@@ -24,7 +24,7 @@ FOR COACHES
 **Category:** Sports
 **Contact email:** apps@warnerlegacyholdings.com
 **Website:** https://vycregistration.avyouthathletics.org/
-**Privacy policy:** https://vycregistration.avyouthathletics.org/privacy.html (not published yet)
+**Privacy policy:** https://vycregistration.avyouthathletics.org/privacy.html (published 2026-12-27)
 **Delete account URL:** https://vycregistration.avyouthathletics.org/privacy.html#delete
 
 ## Pictures (store-assets/)
@@ -35,12 +35,16 @@ Public pages only, no athlete names. Remake with `python store-screenshots.py`.
 - Target audience: 18 and over only (parents, coaches). Children do not use accounts.
 - No ads. No in-app purchases (registration fees are for real-world youth sports, paid on the web pages).
 - Data safety: name, email, phone, address, user IDs, photos and files (proof of birth), health info, messages, payment status. Encrypted in transit; deletion by request.
-- App access: restricted. Needs a reviewer account on a sample team with made-up athletes (not made yet).
+- Sign in details: restricted. Reviewer is a parent account with no athletes, play-review@warnerlegacyholdings.com (server-move/vyc-reviewer.ps1; the owner types the password).
+
+## Where it stands (2026-12-27)
+Play Console app ID 4975754817456808804.
+
+Done: upload key made and bundle signed; privacy page published; app created; bundle on internal testing (no testers yet); four fingerprints live in /.well-known/assetlinks.json; store listing, category, contact details; privacy policy, ads, financial features, government, health, advertising ID, trader status saved; data safety saved as a draft.
 
 ## Still to do, in order
-1. Owner: RUN-ME-sign-android.cmd (makes the upload key; the owner types and keeps the password).
-2. Publish privacy.html (draft: android/privacy-draft.html).
-3. Create the app in Play Console, upload app-release-bundle.aab to internal testing.
-4. Add the upload key and Google's app-signing key fingerprints to /.well-known/assetlinks.json on the VYC site (404 today).
-5. Reviewer account, listing, forms, production release (United States), send for review.
-6. When approved: set PLAY_STORE_URL in the server's config.js so the card says "Get it on Google Play".
+1. Owner: run server-move/vyc-reviewer.ps1 (types the reviewer password), then type the same password in Play Console > App content > Sign in details.
+2. Target audience (18 and over), then submit the data safety draft.
+3. Content rating (needs the owner's yes to the IARC Terms of Use).
+4. Production release, United States only; send for review.
+5. When approved: set PLAY_STORE_URL in the server's config.js so the card says "Get it on Google Play".
