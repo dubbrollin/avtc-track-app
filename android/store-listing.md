@@ -37,15 +37,15 @@ Public pages only, no athlete names. Remake with `python store-screenshots.py`.
 - Data safety: name, email, phone, address, user IDs, photos and files (proof of birth), health info, messages, payment status. Encrypted in transit; deletion by request.
 - Sign in details: restricted. Reviewer is a parent account with no athletes, play-review@warnerlegacyholdings.com (server-move/vyc-reviewer.ps1; the owner types the password).
 
-## Where it stands (2026-12-27)
+## Where it stands (2026-12-28)
 Play Console app ID 4975754817456808804.
 
-Done: upload key made and bundle signed; privacy page published; app created; bundle on internal testing (no testers yet); four fingerprints live in /.well-known/assetlinks.json; store listing, category, contact details; privacy policy, ads, financial features, government, health, advertising ID, trader status saved; data safety saved as a draft; content rating (ESRB Everyone, Users Interact); production release 1 (1.0.0) for the United States saved, not sent; reviewer account made.
+Sent for review December 28: production release 1 (1.0.0, United States), store listing, sign in details, data safety, target audience and the other App content declarations.
 
-## Still to do, in order
-1. Owner: type the reviewer password in Play Console > App content > Sign in details, then Add and Save.
-2. Target audience (18 and over), then submit the data safety draft.
-3. Publishing overview: send for review.
-4. When approved: set PLAY_STORE_URL in the server's config.js so the card says "Get it on Google Play".
+New content rating submitted December 28, 1:55 PM, with block users and report users both Yes (ratings unchanged: ESRB Everyone, PEGI 3). It is saved in Publishing overview but NOT sent for review: sending it now cancels and restarts the review in progress.
 
-Team chat report and block are live (December 27, 2026). The saved content rating still answers No to block users and report users: submit a new questionnaire (App content > Content ratings) with both Yes. It asks to accept the IARC terms again, which needs the owner's yes. Not checked: whether users accept terms defining objectionable content before posting, which Google's user-content policy also asks for.
+## Still to do
+1. Send the content rating change from Publishing overview (after the current review finishes, or now if the owner accepts the restart).
+2. When approved: set PLAY_STORE_URL in the server's config.js so the card says "Get it on Google Play".
+
+Not checked: whether users accept terms defining objectionable content before posting, which Google's user-content policy also asks for.
