@@ -40,11 +40,12 @@ Public pages only, no athlete names. Remake with `python store-screenshots.py`.
 ## Where it stands (2026-12-27)
 Play Console app ID 4975754817456808804.
 
-Done: upload key made and bundle signed; privacy page published; app created; bundle on internal testing (no testers yet); four fingerprints live in /.well-known/assetlinks.json; store listing, category, contact details; privacy policy, ads, financial features, government, health, advertising ID, trader status saved; data safety saved as a draft.
+Done: upload key made and bundle signed; privacy page published; app created; bundle on internal testing (no testers yet); four fingerprints live in /.well-known/assetlinks.json; store listing, category, contact details; privacy policy, ads, financial features, government, health, advertising ID, trader status saved; data safety saved as a draft; content rating (ESRB Everyone, Users Interact); production release 1 (1.0.0) for the United States saved, not sent; reviewer account made.
 
 ## Still to do, in order
-1. Owner: run server-move/vyc-reviewer.ps1 (types the reviewer password), then type the same password in Play Console > App content > Sign in details.
+1. Owner: type the reviewer password in Play Console > App content > Sign in details, then Add and Save.
 2. Target audience (18 and over), then submit the data safety draft.
-3. Content rating (needs the owner's yes to the IARC Terms of Use).
-4. Production release, United States only; send for review.
-5. When approved: set PLAY_STORE_URL in the server's config.js so the card says "Get it on Google Play".
+3. Publishing overview: send for review.
+4. When approved: set PLAY_STORE_URL in the server's config.js so the card says "Get it on Google Play".
+
+Risk: team chat has message removal and mute but no "report" or "block user". Google's user-content policy asks for both.
