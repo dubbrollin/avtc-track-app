@@ -294,7 +294,8 @@ window.mountMessenger=async function(root, opts){
     return `<div class="b tm-poll"><div class="tm-pq">📊 ${esc(p.question)}</div>${rows}<div class="tm-pf">${foot}</div></div>`; }
   async function vote(pid,choice){ const {error}=await sb.rpc('msg_poll_vote',{p_poll:pid,p_choice:+choice}); if(error){ toast(clean(error),true); } loadMessages(); }
   const LENGTHS=[[15,'15 minutes'],[60,'1 hour'],[480,'8 hours'],[1440,'24 hours'],[4320,'3 days'],[10080,'1 week']];
-  $('pollBtn').onclick=()=>{ if(!cur||cur===ALL) return;
+  $('pollBtn').onclick=function openPoll(){ if(!cur||cur===ALL) return;
+    if(!rulesOk) return agreeRules(openPoll);
     openModal(`<div class="tm-pform"><h2 class="font-bold text-lg mb-2">Start a poll</h2>
       <label class="block font-semibold mb-1">Question</label><input type="text" data-p="q" maxlength="300" placeholder="Who can make Saturday's meet?">
       <label class="block font-semibold mb-1">Answers</label><div data-p="opts"><input type="text" maxlength="80" placeholder="Answer 1"><input type="text" maxlength="80" placeholder="Answer 2"></div>
@@ -462,6 +463,7 @@ window.mountMessenger=async function(root, opts){
 
   async function send(){
     const ta=$('body'), text=ta.value.trim(), ch=cur; if((!text&&!files.length)||!ch) return;
+    if(!rulesOk) return agreeRules(send);
     $('send').disabled=true; $('send').textContent=files.length?'Uploading…':'Sending…';
     try{
       const att=[];
@@ -488,6 +490,18 @@ window.mountMessenger=async function(root, opts){
     .on('postgres_changes',{event:'*',schema:'public',table:'msg_polls'},()=>{ if(cur&&cur!==ALL) loadMessages(); }).subscribe(); }catch(e){} }
   S.timer=setInterval(refresh,25000);
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refresh(); });
+
+  /* ---------- the chat rules: agreed once, before someone's first message or poll ---------- */
+  let rulesOk=false;
+  async function agreeRules(then){
+    if(!rulesOk){ const {data,error}=await sb.rpc('msg_rules_ok'); if(error){ toast(clean(error),true); return; } rulesOk=data===true; }
+    if(rulesOk) return then();
+    openModal(`<h2 class="font-bold text-lg mb-2">Chat rules</h2><p class="text-sm mb-2">Agree to these before you post. You only do it once.</p>
+      <ul class="text-sm list-disc pl-5 space-y-1 mb-2"><li>Be respectful. No bullying, harassment, threats or hate.</li><li>No sexual, violent or offensive words, photos or videos.</li><li>Nothing against the law, and nobody's private information.</li><li>Adults don't message children privately.</li></ul>
+      <p class="text-sm text-gray-600">You can report a message or block a person from its ⋯ menu. Messages that break these rules can be removed, and breaking them can end your access to chat.</p>
+      <div class="flex gap-2 mt-3"><button class="tm-btn tm-pri" data-p="agree">I agree</button><button class="tm-btn tm-lite" data-close>Cancel</button></div>`);
+    q('[data-p="agree"]').onclick=async()=>{ const {error}=await sb.rpc('msg_accept_rules'); if(error){ toast(clean(error),true); return; } rulesOk=true; closeModal(); then(); };
+  }
 
   /* ---------- report a message, block a person ---------- */
   let openReports=[], blocked=[];
