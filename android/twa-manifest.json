@@ -1,0 +1,62 @@
+{
+  "packageId": "com.warnerlegacyholdings.vyctrack",
+  "host": "vycregistration.avyouthathletics.org",
+  "name": "VYC Track & Field",
+  "launcherName": "VYC Track",
+  "display": "standalone",
+  "orientation": "default",
+  "themeColor": "#001C3B",
+  "themeColorDark": "#001C3B",
+  "navigationColor": "#001C3B",
+  "navigationColorDark": "#001C3B",
+  "navigationDividerColor": "#001C3B",
+  "navigationDividerColorDark": "#001C3B",
+  "backgroundColor": "#F4F6F9",
+  "enableNotifications": true,
+  "startUrl": "/home.html?source=android",
+  "iconUrl": "https://vycregistration.avyouthathletics.org/icons/icon-512.png",
+  "maskableIconUrl": "https://vycregistration.avyouthathletics.org/icons/maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "C:/Users/avtra/android-build/keys/vyctrack-upload.jks",
+    "alias": "upload"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "Parent Dashboard",
+      "shortName": "Parent",
+      "url": "/parent.html",
+      "chosenIconUrl": "https://vycregistration.avyouthathletics.org/icons/icon-192.png"
+    },
+    {
+      "name": "Coach Dashboard",
+      "shortName": "Coach",
+      "url": "/coach.html",
+      "chosenIconUrl": "https://vycregistration.avyouthathletics.org/icons/icon-192.png"
+    },
+    {
+      "name": "Results",
+      "shortName": "Results",
+      "url": "/results.html",
+      "chosenIconUrl": "https://vycregistration.avyouthathletics.org/icons/icon-192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://vycregistration.avyouthathletics.org/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://vycregistration.avyouthathletics.org/",
+  "minSdkVersion": 24,
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "appVersion": "1.0.0"
+}

@@ -50,7 +50,8 @@
   }
   var deferred=null, open=false;
   var APP_NAME='VYC Track';
-  var standalone=function(){ return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; };
+  try{ if(/[?&]source=android/.test(location.search)||/^android-app:/.test(document.referrer)) sessionStorage.setItem('vyc_in_app','1'); }catch(e){}
+  var standalone=function(){ try{ if(sessionStorage.getItem('vyc_in_app')) return true; }catch(e){} return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; };
   var ua=navigator.userAgent||'', ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   var android=/Android/i.test(ua), inApp=/FBAN|FBAV|FB_IAB|Instagram|Line\/|TikTok|musical_ly|Snapchat|GSA\//i.test(ua);
   var CSS='#getApp[hidden]{display:none!important}'+
