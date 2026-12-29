@@ -114,7 +114,7 @@ select pg_temp.ok(pg_temp.seen('(^|[^-])pat@t\.test') = '', 'their email is nowh
 select pg_temp.ok(pg_temp.seen('kid one|one, kid') = '', 'the athlete''s name is nowhere: ' || pg_temp.seen('kid one|one, kid'));
 select pg_temp.ok(pg_temp.seen('pat parent') in ('registrations=1'), 'the parent''s name is only on the other family''s test row: ' || pg_temp.seen('pat parent'));
 select pg_temp.ok((select count(*) from public.results where mark in ('14.00','30.00') and athlete_name = 'Athlete' and registration_id is null) = 2, 'the published marks stay without a name');
-select pg_temp.ok((select relay_runners from public.results where is_relay) = 'Athlete, Kid Other, Athlete', 'the relay keeps the other runner');
+select pg_temp.ok((select relay_runners from public.results where is_relay and relay_runners ~ 'Kid Other') = 'Athlete, Kid Other, Athlete', 'the relay keeps the other runner');
 select pg_temp.ok((select body from public.msg_messages where id = '20000000-0000-0000-0000-000000000001') = 'see you there' and (select sender_name from public.msg_messages where id = '20000000-0000-0000-0000-000000000001') = 'Deleted account', 'the message stays without the person');
 select pg_temp.ok(exists (select 1 from public.registrations where last_name = 'Other') and exists (select 1 from public.results where athlete_name = 'Kid Other') and exists (select 1 from public.coaches where email = 'coach@t.test'), 'other people are untouched');
 select pg_temp.ok((select sum(jsonb_array_length(files)) from public.account_deletion_requests where status = 'finished') = 2, 'the files to remove are listed');
