@@ -25,8 +25,16 @@ Deno.serve(async (req) => {
     if (!registration_id) return json({ error: "registration_id required" }, 400);
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const { data: reg, error } = await admin.from("registrations").select("id,first_name,last_name,dob,proof_path").eq("id", registration_id).single();
+    const { data: reg, error } = await admin.from("registrations").select("id,first_name,last_name,dob,proof_path,proof_ai_ok").eq("id", registration_id).single();
     if (error || !reg) return json({ error: "Registration not found" }, 404);
+
+    // The family said no to the AI check: nothing is opened or sent, and a person reviews the document.
+    // null = registered before we asked (see the ask-before-ai SQL file); those are checked as before.
+    if (reg.proof_ai_ok === false) {
+      const note = "The family did not agree to the AI check, so this document was not sent to it. Please compare it with the form by eye.";
+      await admin.from("registrations").update({ dob_check_status: "pending", dob_check_note: note }).eq("id", reg.id);
+      return json({ status: "pending", note });
+    }
 
     const { data: file, error: dlErr } = await admin.storage.from("proof-of-birth").download(reg.proof_path);
     if (dlErr || !file) return json({ error: "Could not download proof file" }, 500);

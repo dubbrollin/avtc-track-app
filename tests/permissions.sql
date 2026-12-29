@@ -8,7 +8,7 @@ declare f record; bad text := '';
 begin
   for f in select p.oid, p.proname from pg_proc p where p.pronamespace='public'::regnamespace and p.proname in
     ('fee_build_lines','fee_list_sync','fee_rebuild_family','fee_recalc','vus_compute','msg_notify_targets','msg_person','msg_push_result',
-     'account_deletion_check','account_deletion_start','finish_account_deletion','cancel_account_deletion','msg_not_allowed','msg_words_guard') loop
+     'account_deletion_check','account_deletion_start','finish_account_deletion','cancel_account_deletion','msg_not_allowed','msg_words_guard','reg_proof_ai_guard') loop
     if has_function_privilege('anon', f.oid, 'execute') or has_function_privilege('authenticated', f.oid, 'execute') then bad := bad||' '||f.proname; end if;
     if f.proname in ('msg_notify_targets','msg_push_result') and not has_function_privilege('service_role', f.oid, 'execute') then raise exception 'FAIL: the server lost %', f.proname; end if;
   end loop;

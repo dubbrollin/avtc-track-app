@@ -191,7 +191,7 @@ window.mountLoginWidget = function(sb, container, opts){
   };
   // Inside the iPhone app Google opens in Apple's sign-in window, and Sign in with Apple is offered above it.
   const inApp = provider => busy(async () => { setMsg('Signing in…', true); const r = await window.wlSignIn(sb, provider); setMsg(r.error || '', !r.error); });
-  if (window.IN_IOS) {
+  if (window.IN_IOS || !window.wlGoogleOn()) {
     const b = window.wlSignInButtons(g('#authGoogle'), inApp); if (b) b.id = 'authApple'; else g('#authGoogle').previousElementSibling.style.display = 'none';
   }
   container.querySelectorAll('[data-demo]').forEach(b => b.onclick = async () => {
@@ -212,6 +212,10 @@ window.mountLoginWidget = function(sb, container, opts){
 // not certified yet), Conference Presidents; the database enforces it. Entries go with the athlete, past results stay but are
 // unlinked, unpaid fees are voided, and the uploaded proof-of-birth file is deleted too. Returns an error message or null.
 // What kind of proof of birth the parent said they uploaded (registrations.proof_type / proof_type_other).
+// No permission for the AI check (registrations.proof_ai_ok), so a person compares the document with the form.
+window.proofByEye = r => !!(r && r.proof_path && r.proof_ai_ok === false);
+window.proofAsk = (r, doc) => window.proofByEye(r) ? 'The family did not agree to the AI check, so this document needs a person. Have you compared it with the form by eye?'
+  : `The automatic ID check did not come back as a match (${r.dob_check_status}). Have you compared the ${doc} by eye?`;
 window.proofTypeLabel = function(r){
   const t = { birth_certificate:'Birth certificate', state_id:'State-issued ID', passport:'Passport', other:'Other' }[r && r.proof_type];
   if (!t) return '';

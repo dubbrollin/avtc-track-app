@@ -7,8 +7,8 @@
   if (IN) root.classList.add('in-ios');
   var css = document.createElement('style');
   // .no-ios = website and Android only (install steps, Google Play). .ios-only = iPhone app only.
-  // .uses-google = wording about Google sign-in, hidden in the iPhone app when this app has Google switched off.
-  css.textContent = '.in-ios .no-ios,html:not(.in-ios) .ios-only,.in-ios.no-google .uses-google{display:none!important}' +
+  // .uses-google = wording about Google sign-in, hidden everywhere when this app has Google switched off.
+  css.textContent = '.in-ios .no-ios,html:not(.in-ios) .ios-only,.no-google .uses-google{display:none!important}' +
     '.wl-apple{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;background:#000!important;color:#fff!important;border:1px solid #000!important}' +
     '.wl-apple svg{width:18px;height:18px;flex:none}.wl-note{font-size:12px;line-height:1.4;color:#5b6878;margin:6px 0 10px}';
   (document.head || root).appendChild(css);
@@ -18,7 +18,7 @@
 
   // Is Google sign-in switched on for this app? (Apple is offered exactly where Google is.)
   window.wlGoogleOn = function () { return (window.APP_CONFIG || {}).GOOGLE_SIGN_IN !== false; };
-  if (IN) document.addEventListener('DOMContentLoaded', function () { if (!window.wlGoogleOn()) root.classList.add('no-google'); });
+  document.addEventListener('DOMContentLoaded', function () { if (!window.wlGoogleOn()) root.classList.add('no-google'); });
 
   /* ---------- sign in with Google or Apple inside the app ---------- */
   function hex(bytes) { return Array.prototype.map.call(new Uint8Array(bytes), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
@@ -78,8 +78,9 @@
 
   // In the iPhone app: puts "Sign in with Apple" above a Google button, or hides the Google button when Google is off.
   window.wlSignInButtons = function (googleBtn, run) {
-    if (!IN || !googleBtn) return null;
-    if (!window.wlGoogleOn()) { googleBtn.style.display = 'none'; return null; }
+    if (!googleBtn) return null;
+    if (!window.wlGoogleOn()) { googleBtn.style.display = 'none'; return null; }   // website and Android too
+    if (!IN) return null;
     var b = document.createElement('button'); b.type = 'button';
     b.className = googleBtn.className.replace(/\bbg-white\b|\bborder\b/g, '') + ' wl-apple';
     b.innerHTML = '<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M17.05 12.54c-.03-2.7 2.2-4 2.3-4.06-1.26-1.84-3.21-2.09-3.9-2.12-1.66-.17-3.24.98-4.08.98-.84 0-2.14-.96-3.52-.93-1.81.03-3.48 1.05-4.41 2.67-1.88 3.26-.48 8.1 1.35 10.75.9 1.3 1.97 2.75 3.37 2.7 1.35-.06 1.86-.87 3.5-.87 1.63 0 2.09.87 3.52.85 1.45-.03 2.37-1.32 3.26-2.63 1.03-1.5 1.45-2.96 1.47-3.04-.03-.01-2.82-1.08-2.86-4.3ZM14.37 4.6c.74-.9 1.25-2.15 1.11-3.4-1.07.05-2.37.72-3.14 1.62-.69.8-1.3 2.07-1.13 3.29 1.19.09 2.41-.61 3.16-1.51Z"/></svg>Sign in with Apple';

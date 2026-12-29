@@ -21,11 +21,12 @@ test('no connection: Parent Dashboard', async () => assert.equal(await home('dow
 test('both sign-in pages use it', () => { for (const f of ['home.html', 'parent.html']) assert.match(read(f), /window\.parentHome\(sb,/, f); });
 test('team news is moved above the parent cards', () => assert.match(read('team-hub.js'), /if\(ctx\.parentView&&g\('posts'\)\) g\('left'\)\.prepend/));
 
-// Browsers may keep an old script next to a new page, so these pages name the exact version of the script they need.
+// Browsers may keep an old script next to a new page, so pages name the exact version of the script they need.
 import { createHash } from 'node:crypto';
+import { readdirSync } from 'node:fs';
 test('pages ask for the current shared.js and team-hub.js', () => {
   for (const js of ['shared.js', 'team-hub.js']) {
     const v = createHash('md5').update(read(js).replace(/\r\n/g, '\n')).digest('hex').slice(0, 8);
-    for (const page of ['home.html', 'parent.html', 'team.html']) for (const m of read(page).matchAll(new RegExp('src="' + js.replace('.', '\\.') + '([^"]*)"', 'g'))) assert.equal(m[1], '?v=' + v, page + ': set ' + js + '?v=' + v);
+    for (const page of readdirSync(new URL('../', import.meta.url)).filter(f => f.endsWith('.html'))) for (const m of read(page).matchAll(new RegExp('src="' + js.replace('.', '\\.') + '([^"]*)"', 'g'))) assert.equal(m[1], '?v=' + v, page + ': set ' + js + '?v=' + v);
   }
 });

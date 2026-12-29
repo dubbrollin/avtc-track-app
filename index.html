@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&display=swap" rel="stylesheet">
 <script src="config.js"></script>
-<script src="shared.js"></script>
+<script src="shared.js?v=7ef6c02a"></script>
 <script src="events.js"></script><script src="imports.js"></script>
 <style>
   body{background:#f3f4f6}
@@ -198,6 +198,15 @@
       </div>
       <input type="text" id="proofTypeOther" class="hidden w-full border rounded p-2 mb-2" maxlength="80" placeholder="What is it? (e.g. green card, school record, military birth certificate)">
       <input type="file" id="proofFile" accept="image/*,.pdf" required>
+      <fieldset id="aiAsk" class="mt-3 rounded-lg border p-3" aria-describedby="aiAskWhy aiAskErr">
+        <legend class="text-sm font-semibold px-1">Can we use AI to check this document? <span class="text-red-600">*</span></legend>
+        <p id="aiAskWhy" class="text-sm text-gray-600 mb-2">We can send this birth document to Anthropic, an AI company, to read the name and birth date and compare them with your form. It is used only for this check. Either answer is fine. <a class="underline" href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a></p>
+        <div class="proof-types grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <label><input type="radio" name="proofAi" value="yes"><span>Yes, use the AI check</span></label>
+          <label><input type="radio" name="proofAi" value="no"><span>No, have a person check it</span></label>
+        </div>
+        <p id="aiAskErr" class="hidden text-sm text-red-600 font-semibold mt-2" role="alert">Please choose Yes or No.</p>
+      </fieldset>
     </div>
     <style>
       .proof-types label{display:block;cursor:pointer}
@@ -252,7 +261,7 @@
         </div>
         <p class="text-xs text-gray-500 mt-1">At least 6 characters.<span class="uses-google"> Or skip the password and use Google instead:</span></p>
         <button type="button" id="parentGoogleBtn" class="btn bg-white border mt-2">Sign up with Google instead</button>
-        <p class="no-ios text-xs text-amber-700 mt-1">Signing up with Google will take you to Google and bring you back to this page — you'll need to re-fill the form below after.</p>
+        <p class="no-ios uses-google text-xs text-amber-700 mt-1">Signing up with Google will take you to Google and bring you back to this page — you'll need to re-fill the form below after.</p>
       </div>
     </div>
   </div>
@@ -410,7 +419,7 @@
     <div id="coachAcctGoogleDone" class="hidden text-sm text-green-700 font-semibold mb-2"></div>
     <div id="coachAcctFields">
       <button type="button" id="coachGoogleBtn" class="btn bg-white border w-full">Finish with Google</button>
-      <p class="no-ios text-xs text-gray-500 mt-1">We'll save your answers, take you to Google, then send you straight to your coach status page.</p>
+      <p class="no-ios uses-google text-xs text-gray-500 mt-1">We'll save your answers, take you to Google, then send you straight to your coach status page.</p>
       <div class="uses-google flex items-center gap-2 my-3 text-xs text-gray-400"><div class="flex-1 border-t"></div>or use a password<div class="flex-1 border-t"></div></div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div><label class="f">Email</label><input type="email" id="cEmail"></div>
@@ -616,7 +625,7 @@ const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth
 
 // ---- account creation (password or Google) alongside registration — replaces old magic-link login ----
 let authSession=null;
-const OR_GOOGLE=window.IN_IOS&&!window.wlGoogleOn()?'.':', or use "Finish with Google."';
+const OR_GOOGLE=!window.wlGoogleOn()?'.':', or use "Finish with Google."';
 sb.auth.getSession().then(({data})=>{ authSession=data.session; reflectAcctState(); setTimeout(resumeAllGoogle,0); });
 sb.auth.onAuthStateChange((_e,s)=>{ authSession=s; reflectAcctState(); setTimeout(resumeAllGoogle,0); });
 function resumeAllGoogle(){ ['resumeGoogleCoach','resumeGoogleAdmin','resumeGoogleTimer'].forEach(f=>window[f]&&window[f]()); }
@@ -625,7 +634,7 @@ function reflectAcctState(){
   ['parent','coach','admin','timer'].forEach(prefix=>{
     const done=$(prefix+'AcctGoogleDone'), fields=$(prefix+'AcctFields');
     if(!done||!fields) return;
-    if(email){ done.textContent=`Signed in ${window.IN_IOS?'':'with Google '}as ${email} — you're all set, no password needed.`; done.classList.remove('hidden'); fields.classList.add('hidden'); }
+    if(email){ done.textContent=`Signed in ${window.IN_IOS||!window.wlGoogleOn()?'':'with Google '}as ${email} — you're all set, no password needed.`; done.classList.remove('hidden'); fields.classList.add('hidden'); }
     else { done.classList.add('hidden'); fields.classList.remove('hidden'); }
   });
 }
@@ -1160,6 +1169,7 @@ function lockNewIfTransfer(){
 }
 // Proof of birth: which kind of document (Birth certificate / State-issued ID / Passport / Other + what it is).
 const PROOF_TYPES={birth_certificate:'Birth certificate',state_id:'State-issued ID',passport:'Passport',other:'Other'};
+document.querySelectorAll('input[name=proofAi]').forEach(r=>r.addEventListener('change',()=>$('aiAskErr').classList.add('hidden')));
 function paintProofType(){ const v=(document.querySelector('input[name=proofType]:checked')||{}).value; $('proofTypeOther').classList.toggle('hidden',v!=='other'); }
 document.querySelectorAll('input[name=proofType]').forEach(r=>r.addEventListener('change',()=>{ paintProofType(); if(r.value==='other') $('proofTypeOther').focus(); }));
 function updateProofNeed(){
@@ -1378,6 +1388,9 @@ $('parentForm').addEventListener('submit', async(e)=>{
     if(!skipProof&&!proofType) throw new Error('Please choose what kind of proof of birth you are uploading: birth certificate, state-issued ID, passport, or other.');
     if(proofType==='other'&&!proofTypeOther) throw new Error('Please say what kind of document the proof of birth is.');
     const file=skipProof?null:$('proofFile').files[0]; if(!skipProof&&!file) throw new Error('Please upload proof of birth.');
+    // The AI check reads the document only if the family says yes. Neither answer is picked for them, and a no changes nothing else.
+    const proofAi=skipProof?null:(document.querySelector('input[name=proofAi]:checked')||{}).value||null;
+    if(!skipProof&&!proofAi){ $('aiAskErr').classList.remove('hidden'); $('aiAsk').scrollIntoView({block:'center'}); document.querySelector('input[name=proofAi]').focus({preventScroll:true}); throw new Error('Please choose Yes or No under "Can we use AI to check this document?"'); }
     const dob=$('dob').value, age=window.ageOnDec31(dob,seasonYear()), division=window.divisionFor(age);
     const inHs=(document.querySelector('input[name=inHs]:checked')||{}).value, hsAns=(document.querySelector('input[name=hsTrack]:checked')||{}).value;
     if(age>=13 && !inHs) throw new Error('Please answer: is this athlete in high school?');
@@ -1398,7 +1411,7 @@ $('parentForm').addEventListener('submit', async(e)=>{
       ran_for_other_team: otherTeam||vusMove(), prior_team:vusMove()?teamLabel(lastSeasonTeam()):priorName, prior_team_code:vusMove()?lastSeasonTeam():priorVyc,
       ran_vus_last_season: vusYes(),
       prior_registration_id: pastPick ? pastPick.id : null}),
-      proof_path:proofPath, proof_type:proofType, proof_type_other:proofTypeOther,
+      proof_path:proofPath, proof_type:proofType, proof_type_other:proofTypeOther, proof_ai_ok:proofAi?proofAi==='yes':null,
       insurance_carrier:$('insuranceCarrier').value.trim(),
       medical_option: $('medicalConditions').value.trim() ? 'conditions':'clear',
       medical_conditions: $('medicalConditions').value.trim()||null,
@@ -1492,7 +1505,7 @@ function clearAthleteFields(form, everything){
   if(!everything) $('lastName').value=keepLast; // siblings usually share a last name — easy to change
   $('divisionShow').value=''; $('priorTeamWrap').classList.add('hidden'); $('priorTeam').classList.add('hidden'); updateVus();
   pastPick=null; autoDismissed=''; $('pastMatches').classList.add('hidden'); $('pastMatches').innerHTML='';
-  athleteSig.clear(); if(everything) parentSig.clear(); paintProofType();
+  athleteSig.clear(); if(everything) parentSig.clear(); paintProofType(); $('aiAskErr').classList.add('hidden');
   $('parentAcctWrap')&&$('viaEmail')&&$('parentAcctWrap').classList.toggle('hidden',!$('viaEmail').checked);
   updateProofNeed();
 }
