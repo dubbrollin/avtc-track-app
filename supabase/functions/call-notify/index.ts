@@ -9,6 +9,7 @@
 // Deploy: copy this folder to /opt/avtc/stack/volumes/functions/call-notify on the server (see server-move/call-alerts-db.ps1).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import webpush from "npm:web-push@3.6.7";
+import { type Alert, appleAlertsReady, isAppleRow, sendApple } from "../_shared/apple.ts";
 
 const APP_URL = (Deno.env.get("APP_URL") || "https://vycregistration.avyouthathletics.org").replace(/\/$/, "");
 const cors = {
@@ -37,9 +38,11 @@ const bodyFor = (t: Target, what: string, report: string) => {
 };
 const fmt = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" });
 
-async function sendPush(payload: string, s: Sub): Promise<"ok" | "gone" | "fail"> {
+async function sendPush(alert: Alert, s: Sub): Promise<"ok" | "gone" | "fail"> {
+  if (isAppleRow(s)) return await sendApple(s, alert, 15 * 60);   // the iPhone app
+  if (!vapidReady) return "fail";
   try {
-    await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 15 * 60, urgency: "high" });
+    await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(alert), { TTL: 15 * 60, urgency: "high" });
     return "ok";
   } catch (e) {
     const code = (e as { statusCode?: number })?.statusCode;
@@ -48,14 +51,14 @@ async function sendPush(payload: string, s: Sub): Promise<"ok" | "gone" | "fail"
 }
 
 // Send one notification per parent to every device they have turned on.
-async function deliver(admin: ReturnType<typeof createClient>, targets: Target[], msg: (t: Target) => Record<string, string>) {
+async function deliver(admin: ReturnType<typeof createClient>, targets: Target[], msg: (t: Target) => Alert) {
   let devices = 0, failed = 0, noDevice = 0;
   await Promise.all(targets.map(async (t) => {
     const subs = t.push || [];
     if (!subs.length) { noDevice++; return; }
-    const payload = JSON.stringify(msg(t));
+    const alert = msg(t);
     for (const s of subs) {
-      const r = await sendPush(payload, s);
+      const r = await sendPush(alert, s);
       if (r === "ok") devices++; else failed++;
       if (r !== "fail") { try { await admin.rpc("msg_push_result", { p_endpoint: s.endpoint, p_ok: r === "ok" }); } catch (_) { /* fine */ } }
     }
@@ -70,7 +73,7 @@ async function stagingCall(url: string, caller: ReturnType<typeof createClient>,
   const { data: c } = await admin.from("stage_calls").select("id,meet_id,title,level,ev_nos,alerted_at").eq("id", id).maybeSingle();
   const { data: ok } = c ? await caller.rpc("can_stage_meet", { p_meet: c.meet_id }) : { data: false };
   if (!c || !ok) return json({ error: "Only the people staging this meet can send its call alerts." }, 403);
-  if (!vapidReady) return json({ error: "Notification keys are not set on the server." }, 500);
+  if (!vapidReady && !appleAlertsReady()) return json({ error: "Notification keys are not set on the server." }, 500);
   // look first: a call sent before anyone is entered must not use up this event's one alert
   const { data: targets, error: e2 } = await admin.rpc("stage_call_targets", { p_call: id });
   if (e2) return json({ error: e2.message }, 500);
@@ -98,7 +101,7 @@ Deno.serve(async (req) => {
     if (!schedule_id || !Number.isInteger(call_idx)) return json({ error: "Which event and call?" }, 400);
     const { data: ok } = await caller.rpc("can_upload_results");
     if (!ok) return json({ error: "Only admins, team admins and timers can send call alerts." }, 403);
-    if (!vapidReady) return json({ error: "Notification keys are not set on the server." }, 500);
+    if (!vapidReady && !appleAlertsReady()) return json({ error: "Notification keys are not set on the server." }, 500);
 
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
     const { data: ev, error: e1 } = await admin.from("meet_schedule").select("id,meet_id,name,start_at,meet_event_id,scheme_id").eq("id", schedule_id).maybeSingle();

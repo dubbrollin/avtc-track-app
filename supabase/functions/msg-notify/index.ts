@@ -11,10 +11,12 @@
 //     (the public key is also in config.js as VAPID_PUBLIC_KEY; generate a pair with: npx web-push generate-vapid-keys)
 //   RESEND_API_KEY   + MSG_FROM_EMAIL  ("VYC Track & Field <messages@your-domain>")  → email alerts
 //   TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_FROM (a +1 number or a Messaging Service SID "MG…") → text alerts
-// Any of the three can be missing: that kind of alert is simply skipped (no push keys → email as before).
+//   APNS_KEY_ID + APNS_TEAM_ID + APNS_PRIVATE_KEY + APNS_TOPIC → app notifications in the iPhone app (_shared/apple.ts)
+// Any of them can be missing: that kind of alert is simply skipped (no push keys → email as before).
 // Deploy: npx supabase functions deploy msg-notify --use-api --agent no   (JWT required — default)
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import webpush from "npm:web-push@3.6.7";
+import { isAppleRow, sendApple } from "../_shared/apple.ts";
 
 const APP_URL = (Deno.env.get("APP_URL") || "https://dubbrollin.github.io/avtc-track-app").replace(/\/$/, "");
 const cors = {
@@ -37,13 +39,15 @@ const vapidReady = (() => {
 
 // Push to one device. Returns "ok", "gone" (the device unsubscribed — drop it) or "fail" (keep it, try next time).
 async function sendPush(t: Target, s: Sub): Promise<"ok" | "gone" | "fail"> {
-  if (!vapidReady) return "fail";
-  const payload = JSON.stringify({
+  const alert = {
     title: t.is_direct ? `${t.sender_name} · ${t.team_name}` : `${t.group_name} · ${t.team_name}`,
     body: t.is_direct ? t.preview : `${t.sender_name}: ${t.preview}`,
     url: `${APP_URL}/messages.html`,
     tag: "vyc-msg-" + t.group_name.replace(/\W+/g, "-").toLowerCase(),
-  });
+  };
+  if (isAppleRow(s)) return await sendApple(s, alert, 24 * 3600);   // the iPhone app
+  if (!vapidReady) return "fail";
+  const payload = JSON.stringify(alert);
   try {
     await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 24 * 3600, urgency: "normal" });
     return "ok";
