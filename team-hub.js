@@ -100,10 +100,11 @@ TeamHub.mountPosts=async function(el, ctx){
   const {data,error}=await sb.from('team_posts').select('*').eq('team_code',team).order('pinned',{ascending:false}).order('created_at',{ascending:false}).limit(30);
   if(error){ el.innerHTML=`<p class="text-sm text-red-700">${esc(clean(error))}</p>`; return; }
   const posts=data||[];
+  const fold=h=>{ const n=ctx.max||h.length, old=h.slice(n); return h.slice(0,n).join('')+(old.length?`<details><summary class="text-sm font-semibold" style="cursor:pointer;color:var(--act)">Show ${old.length} older post${old.length===1?'':'s'}</summary><div class="mt-2">${old.join('')}</div></details>`:''); };   // ctx.max: show this many, fold the rest
   const linkify=s=>esc(s).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]])/g,'<a href="$1" target="_blank" rel="noopener" class="underline" style="color:var(--act)">$1</a>').replace(/\n/g,'<br>');
   el.innerHTML=`${mgr?`<div class="bar"><button class="sbtn pri" data-new>+ Post news</button></div>`:''}
-  ${posts.length?posts.map(p=>`<div class="note" data-id="${p.id}">${p.pinned?'<span class="pill act">Pinned</span> ':''}${p.audience==='team'?'<span class="pill">Team only</span> ':''}<b>${esc(p.title)}</b> <span class="text-xs text-gray-500">· ${fmtD(p.created_at)}</span>
-    <div class="text-sm mt-1">${linkify(p.body||'')}</div>${mgr?`<div class="mt-2 flex gap-2"><button class="sbtn" data-edit>Edit</button><button class="sbtn red" data-del>Delete</button></div>`:''}</div>`).join('')
+  ${posts.length?fold(posts.map(p=>`<div class="note" data-id="${p.id}">${p.pinned?'<span class="pill act">Pinned</span> ':''}${p.audience==='team'?'<span class="pill">Team only</span> ':''}<b>${esc(p.title)}</b> <span class="text-xs text-gray-500">· ${fmtD(p.created_at)}</span>
+    <div class="text-sm mt-1">${linkify(p.body||'')}</div>${mgr?`<div class="mt-2 flex gap-2"><button class="sbtn" data-edit>Edit</button><button class="sbtn red" data-del>Delete</button></div>`:''}</div>`))
     :`<p class="text-sm text-gray-500">${mgr?'No news yet. Post practice changes, meet reminders, fundraisers, team dinners…':'No team news posted yet.'}</p>`}`;
   const form=p=>{ const box=modal(`<h3 class="font-bold text-lg mb-2">${p?'Edit post':'Post news'}</h3>
     <label class="f">Title<input data-k="title" value="${esc(p?p.title:'')}" maxlength="120"></label>
@@ -510,7 +511,8 @@ TeamHub.mountTeamPage=async function(root, ctx){
       <div data-th="right">${locked?'':card('Our schedule','<div data-th="schedule" class="text-sm schedScroll"><p class="text-sm text-gray-500">Loading…</p></div>')}${me&&ctx.role?card('Volunteering','<div data-th="volsum" class="text-sm"></div>'):''}${locked?'':card('Coaches','<div data-th="coaches" class="text-sm"></div>')+card('Contact',`<div class="text-sm">${contact||'<span class="text-gray-500">Not posted yet.</span>'}</div>`)+card('Home field',`<div class="text-sm">${homeField}</div>`)}</div></div>`;
     (slots.left||[]).slice().reverse().forEach(el=>{ if(el){ g('left').prepend(el); } });
     (slots.right||[]).slice().reverse().forEach(el=>{ if(el){ g('right').prepend(el); } });
-    if(g('posts')) TeamHub.mountPosts(g('posts'),{sb,team,role:ctx.role});
+    if(ctx.parentView&&g('posts')) g('left').prepend(g('posts').closest('.pcard'));   // Parent Dashboard: team news above the parent's own cards, never under them
+    if(g('posts')) TeamHub.mountPosts(g('posts'),{sb,team,role:ctx.role,max:ctx.parentView?3:0});
     if(g('schedule')) window.mountTeamSchedule(g('schedule'),{sb,teams:[team]});
     if(g('volsum')) TeamHub.mountVolunteerSummary(g('volsum'),{sb,teams:[{code:team,role:ctx.parentView?'parent':ctx.role}],email:me,here:true});
     if(g('coaches')) try{ const {data:cs}=await sb.rpc('team_page_coaches',{p_team:team}); const roleL=c=>c.team_admin?(c.admin_title||'Team admin'):c.role_type==='head_coach'?'Head Coach':c.role_type==='division_coach'?'Division Coach'+(c.division_or_age_group?' — '+c.division_or_age_group:''):c.role_type==='event_specialist'?'Event Coach':(c.admin_title||'Team staff');

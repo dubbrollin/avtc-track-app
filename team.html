@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="theme.css?v=b4">
 <script src="ios.js?v=1"></script><script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b7"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script><script src="shared.js"></script><script src="team-hub.js"></script>
+<script src="config.js"></script><script src="shared.js?v=302ef779"></script><script src="team-hub.js?v=bdcae50b"></script>
 <style>
   .card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
   .btn{padding:.55rem .9rem;border-radius:.5rem;font-weight:600;display:inline-block;text-decoration:none}
@@ -63,7 +63,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 let sb=supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { lock: (name, acquireTimeout, fn) => fn() } });
 const q=new URLSearchParams(location.search);
 const TEAM_CODE=window.normTeamCode(q.get('team')||'');
-let me=null, uid=null, role=null, siteAdmin=false, myName='', myPhone='', myAthletes=[];
+let me=null, uid=null, role=null, siteAdmin=false, myName='', myPhone='', myAthletes=[], myTeams=[];
 
 async function directory(){
   $('directory').classList.remove('hidden'); document.title='Team Pages';
@@ -83,8 +83,14 @@ async function render(){
   // A signed-in parent or coach of THIS team has the full version (their athletes, messages, roster) on their dashboard.
   const dash=role==='parent'?'parent.html':role?'coach.html':null;
   $('myTeamNote').classList.toggle('hidden',!dash);
-  if(dash) $('myTeamNote').innerHTML=`<div class="card" style="border:1px solid var(--act);background:var(--act-soft)"><b>This is your team.</b> Your full team page — with your ${role==='parent'?'athletes, meet sign-ups and team messages':'roster, meet registration and team messages'} built in — is your <a class="underline font-semibold" href="${dash}">${role==='parent'?'Parent':'Coach'} Dashboard</a>.</div>`;
+  if(role==='parent'){ const go='parent.html?team='+encodeURIComponent(TEAM_CODE);   // parents land here when they sign in
+    $('myTeamNote').innerHTML=`<div class="card" style="border:1px solid var(--act);background:var(--act-soft)"><button type="button" id="topNews" class="hidden mb-2 text-left" style="width:100%;background:#fff;border:1px solid var(--act);border-radius:.6rem;padding:.6rem .75rem"></button><div class="flex flex-wrap items-center gap-2"><div style="flex:1;min-width:14rem"><b>This is your team.</b> Your athletes, meet sign-ups, fees and team messages are on your Parent Dashboard.</div><a class="btn bg-blue-600 text-white no-underline" href="${go}">Go to my Parent Dashboard →</a></div><a id="newMsgs" class="hidden btn no-underline mt-2" style="background:#D2451E;color:#fff" href="${go}#messages"></a></div>`;
+    sb.from('team_posts').select('title,created_at').eq('team_code',TEAM_CODE).order('created_at',{ascending:false}).limit(1).then(({data})=>{ const p=(data||[])[0], b=$('topNews'); if(!p||!b) return;   // newest headline on the first screen
+      b.textContent='📣 Latest team news: '+p.title+' · '+new Date(p.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric'}); b.classList.remove('hidden'); b.onclick=()=>{ const n=document.querySelector('[data-th="posts"]'); if(n) n.closest('.pcard').scrollIntoView({behavior:'smooth',block:'center'}); }; },()=>{});
+    sb.rpc('msg_my_channels',{p_team:TEAM_CODE}).then(({data})=>{ const n=(data||[]).reduce((a,c)=>a+(c.unread||0),0), b=$('newMsgs'); if(n&&b){ b.textContent=`🔔 ${n} new team message${n>1?'s':''} — read ${n>1?'them':'it'}`; b.classList.remove('hidden'); b.style.display='block'; } },()=>{}); }
+  else if(dash) $('myTeamNote').innerHTML=`<div class="card" style="border:1px solid var(--act);background:var(--act-soft)"><b>This is your team.</b> Your full team page — with your roster, meet registration and team messages built in — is your <a class="underline font-semibold" href="${dash}">Coach Dashboard</a>.</div>`;
   await TeamHub.mountTeamPage($('hub'),{sb,team:TEAM_CODE,email:me,uid,role,siteAdmin,name:myName,phone:myPhone,athletes:myAthletes,
+    teams:role==='parent'?myTeams.filter(c=>window.VYC_TEAMS.some(x=>x.code===c)):[], onTeam:code=>{ location.href='team.html?team='+encodeURIComponent(code); },
     tab:q.get('tab'),meet:q.get('meet'),album:q.get('album'),showWhoami:true,
     onTab:tab=>{ const u=new URL(location.href); if(tab==='home') u.searchParams.delete('tab'); else u.searchParams.set('tab',tab); history.replaceState(null,'',u); },
     onMeet:id=>{ const u=new URL(location.href); u.searchParams.set('meet',id); history.replaceState(null,'',u); }});
@@ -94,14 +100,15 @@ async function onAuth(session){
   me=session.user.email; uid=session.user.id;
   sb=supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { lock: (name, acquireTimeout, fn) => fn() } }); // same rebuild as the dashboards: the first client can wedge after an OAuth redirect
   if(!TEAM_CODE) return;
-  const [{data:r},{data:c},{data:regs}]=await Promise.all([sb.rpc('team_member_role',{t:TEAM_CODE}), sb.from('coaches').select('first_name,last_name,phone,is_admin').eq('email',me).maybeSingle(), sb.from('registrations').select('first_name,last_name,parent1_name,parent_name,phone,team_code').eq('email',me)]);
-  role=r||null; siteAdmin=!!(c&&c.is_admin);
-  const mine=(regs||[]).filter(x=>x.team_code===TEAM_CODE); myAthletes=[...new Set(mine.map(x=>x.first_name+' '+x.last_name))];
+  const [{data:r},{data:c},{data:regs}]=await Promise.all([sb.rpc('team_member_role',{t:TEAM_CODE}), sb.from('coaches').select('first_name,last_name,phone,is_admin').eq('email',me).maybeSingle(), sb.from('registrations').select('first_name,last_name,parent1_name,parent_name,phone,team_code,status').eq('email',me).order('created_at',{ascending:false})]);
+  const live=(regs||[]).filter(x=>x.status!=='rejected'), mine=live.filter(x=>x.team_code===TEAM_CODE); myTeams=[...new Set(live.map(x=>x.team_code))];
+  role=r||(mine.length?'parent':null); siteAdmin=!!(c&&c.is_admin);   // an athlete still waiting for review: this is their team too
+  myAthletes=[...new Set(mine.map(x=>x.first_name+' '+x.last_name))];
   myName=c?[c.first_name,c.last_name].filter(Boolean).join(' '):(mine[0]&&(mine[0].parent1_name||mine[0].parent_name))||''; myPhone=(c&&c.phone)||(mine[0]&&mine[0].phone)||'';
-  render();
+  await first; render();   // never let the signed-out drawing finish last
 }
+const first=TEAM_CODE?render():directory();
 sb.auth.onAuthStateChange((_e,session)=>{ if(!session||window.__authDone===session.user.id) return; window.__authDone=session.user.id; onAuth(session); });
-if(TEAM_CODE) render(); else directory();
 </script>
 </body>
 </html>

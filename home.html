@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="theme.css?v=b4">
 <script src="ios.js?v=1"></script><script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b7"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script><script src="shared.js"></script>
+<script src="config.js"></script><script src="shared.js?v=302ef779"></script>
 <style>
   body{background:#f3f4f6}
   .card{background:#fff;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
@@ -120,7 +120,7 @@ function drawTeams(){ const act=window.VYC_TEAMS.filter(t=>t.active!==false); co
 if(window.leagueReady) window.leagueReady.then(drawTeams);
 </script>
 <script>
-// Sign in from Home: people who already registered go straight to their own dashboard.
+// Sign in from Home: coaches go straight to their dashboard, parents to their team page.
 const CFG=window.APP_CONFIG, $=id=>document.getElementById(id);
 let sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { lock: (name, acquireTimeout, fn) => fn() } });
 window.mountLoginWidget(sb, $('homeLogin'), {hint:'Coaches, parents, team admins and timers: sign in with the email you registered with.'});
@@ -132,10 +132,11 @@ sb.auth.onAuthStateChange(async(_e,session)=>{
   if(window.__authDone===user.id) return; window.__authDone=user.id;
   sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { lock: (name, acquireTimeout, fn) => fn() } }); // rebuild: the original can wedge after an OAuth redirect
   $('homeLogin').classList.add('hidden'); $('homeSignedIn').classList.remove('hidden'); $('homeEmail').textContent=user.email;
-  // Approved coach / team admin / timer -> their page; everyone else -> Parent Dashboard.
-  let dest='parent.html';
+  // Approved coach / team admin / timer -> their page; parents -> their team page (Parent Dashboard if nobody is registered yet).
+  let dest='';
   try{ const {data:c}=await sb.from('coaches').select('is_admin,team_admin,role_type').eq('email',user.email).eq('approved',true).maybeSingle();
     if(c){ window.setRoleFlags(c); dest=c.role_type==='timer'?'meets-admin.html?view=timer':'coach.html'; } }catch(e){}
+  if(!dest){ dest=await window.parentHome(sb,user.email); if(dest!=='parent.html') $('homeGo').textContent='Go to my team page'; }
   $('homeGo').href=dest;
   let fwd=false; try{ fwd=sessionStorage.getItem('vyc_home_signin')==='1'; sessionStorage.removeItem('vyc_home_signin'); }catch(e){}
   if(fwd && !window.isDemoEmail(user.email)) location.href=dest;
