@@ -63,10 +63,32 @@
     '#getApp .ga-btn{display:flex;width:100%;align-items:center;justify-content:center;gap:8px;min-height:52px;margin-top:12px;border:0;border-radius:11px;'+
       'background:#fbbf24;color:#111827;font-weight:800;font-size:17px;cursor:pointer;text-decoration:none}'+
     '#getApp .ga-how{margin:12px 0 0;padding:12px 14px 12px 34px;background:#fff;color:#111827;border-radius:11px;font-size:15px;line-height:1.5;list-style:decimal}'+
-    '#getApp .ga-how li{margin:4px 0;list-style:decimal}';
+    '#getApp .ga-how li{margin:4px 0;list-style:decimal}'+
+    '#getApp .ga-stores{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}'+
+    '#getApp .ga-store{flex:1 1 150px;display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:7px 12px;border:1px solid #fff;border-radius:11px;background:#fff;color:#111827;text-decoration:none;line-height:1.2}'+
+    '#getApp .ga-store.soon{background:transparent;color:#e2e8f0;border-color:#64748b}'+
+    '#getApp .ga-store svg{width:24px;height:24px;flex:none}'+
+    '#getApp .ga-store small{display:block;font-size:12px;font-weight:600}'+
+    '#getApp .ga-store b{display:block;font-size:17px;font-weight:800;white-space:nowrap}'+
+    '#getApp a:focus-visible,#getApp button:focus-visible{outline:3px solid #fff;outline-offset:2px}';
+  var PLAY_LOGO='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#34a853" d="M3.6 2.3 13.5 12l-9.9 9.7c-.4-.2-.6-.6-.6-1.1V3.4c0-.5.2-.9.6-1.1z"/><path fill="#fbbc04" d="m17 8.6-3.5 3.4L17 15.4l3.6-2.1c.9-.5.9-1.9 0-2.4z"/><path fill="#4285f4" d="M3.6 2.3c.3-.2.8-.2 1.2 0L17 8.6 13.5 12z"/><path fill="#ea4335" d="M13.5 12 17 15.4 4.8 21.7c-.4.2-.9.2-1.2 0z"/></svg>';
+  var APPLE_LOGO='<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.4 12.6c0-2.5 2-3.7 2.1-3.8-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.1 2.5-1.8 3.1-.5 7.6 1.3 10.1.8 1.2 1.8 2.6 3.1 2.5 1.2 0 1.7-.8 3.2-.8s1.9.8 3.2.8c1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.4-1-2.4-4.1zM14 5.2c.7-.8 1.1-1.9 1-3-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.2-.6 2.9-1.4z"/></svg>';
+  function cfg(k){ return (window.APP_CONFIG&&window.APP_CONFIG[k])||''; }
+  function badge(url,logo,top,name){
+    var inner=logo+'<span><small>'+top+'</small><b>'+name+'</b></span>';
+    return url?'<a class="ga-store" href="'+url+'" target="_blank" rel="noopener">'+inner+'</a>':'<span class="ga-store soon">'+inner+'</span>';
+  }
+  // Both stores, on every phone and computer. The one already on the yellow button is left out. The App Store says
+  // "Coming soon" until APP_STORE_URL is set in config.js.
+  function stores(main){
+    var play=cfg('PLAY_STORE_URL'), apple=cfg('APP_STORE_URL'); if(!play) return '';
+    return '<div class="ga-stores">'+(main===play?'':badge(play,PLAY_LOGO,'Get it on','Google Play'))+
+      (apple&&main===apple?'':badge(apple,APPLE_LOGO,apple?'Download on the':'Coming soon','App Store'))+'</div>';
+  }
   // What this phone should be offered: the Google Play app, the browser's one-tap install, or the steps.
   function offer(){
-    var play=(window.APP_CONFIG&&window.APP_CONFIG.PLAY_STORE_URL)||'';
+    var play=cfg('PLAY_STORE_URL'), apple=cfg('APP_STORE_URL');
+    if(ios&&apple) return {play:apple, label:'Get it on the App Store', sub:'Free. Meets, results, messages and your athletes, one tap from your home screen.'};
     if(android&&play) return {play:play, label:'Get it on Google Play', sub:'Free. Meets, results, messages and your athletes, one tap from your home screen.'};
     if(deferred) return {install:true, label:'Install the app', sub:'Free, one tap. It goes on your home screen like any other app.'};
     var steps;
@@ -74,7 +96,7 @@
     else if(ios) steps=['Tap the <b>Share</b> button (the square with an arrow) at the bottom or top of Safari.','Scroll down and tap <b>Add to Home Screen</b>.','Tap <b>Add</b>. Open the app from its new icon.'];
     else if(android) steps=['Tap the <b>\u22ee</b> menu at the top right of your browser.','Tap <b>Install app</b> or <b>Add to Home screen</b>.','Open the app from its new icon.'];
     else steps=['On your phone, open <b>'+location.host+'</b>.','Tap the yellow <b>Put the app on my phone</b> button there.'];
-    return {steps:steps, label:ios?'Add it to my iPhone':android?'Add it to my phone':'Put the app on my phone', sub:'Free. No app store needed: it takes about 10 seconds.'};
+    return {steps:steps, label:ios?'Add it to my iPhone':android?'Add it to my phone':'Put the app on my phone', sub:ios||android?'Free. No app store needed: it takes about 10 seconds.':'Free. Meets, results, messages and your athletes in one place.'};
   }
   function draw(){ try{
     var box=document.getElementById('getApp'); if(!box) return;
@@ -85,7 +107,7 @@
       :'<button type="button" class="ga-btn"'+(o.install?' data-install':' data-steps aria-expanded="'+open+'"')+'>\uD83D\uDCF2 '+o.label+'</button>';
     box.innerHTML='<div class="ga-top"><img src="icons/icon-192.png" alt=""><div><div class="ga-title">Get the '+APP_NAME+' app on your phone</div>'+
       '<div class="ga-sub">'+o.sub+'</div></div></div>'+btn+
-      (o.steps&&open?'<ol class="ga-how">'+o.steps.map(function(t){ return '<li>'+t+'</li>'; }).join('')+'</ol>':'');
+      (o.steps&&open?'<ol class="ga-how">'+o.steps.map(function(t){ return '<li>'+t+'</li>'; }).join('')+'</ol>':'')+stores(o.play);
     box.hidden=false;
   }catch(e){} }
   window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); deferred=e; draw(); });
