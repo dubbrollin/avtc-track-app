@@ -291,6 +291,17 @@ document.addEventListener('DOMContentLoaded',function(){ try{
   if(flag('vyc_admin')) addAfter(null,'admin.html','Site Admin');
 }catch(e){} });
 window.setRoleFlags=function(c){ try{ localStorage.setItem('vyc_admin',(c&&(c.is_admin||c.team_admin))?'1':'0'); localStorage.setItem('vyc_team_admin',(c&&(c.is_admin||c.team_admin))?'1':'0'); localStorage.setItem('vyc_timer',(c&&c.role_type==='timer')?'1':'0'); localStorage.setItem('vyc_coach',(c&&c.role_type!=='timer')?'1':'0'); }catch(e){} };
+// ---- Where a parent lands after signing in: their team's page, so team news is the first thing they see. The team comes from
+// their newest registration (waiting for review counts). Nobody registered yet = the Parent Dashboard, which walks them through it.
+window.parentHome = async function(sb, email){
+  try{
+    if(window.leagueReady) await window.leagueReady;
+    const {data}=await sb.from('registrations').select('team_code,status').eq('email',email).order('created_at',{ascending:false});
+    const r=(data||[]).find(x=>x.status!=='rejected'&&window.VYC_TEAMS.some(t=>t.code===x.team_code));
+    if(r) return 'team.html?team='+encodeURIComponent(r.team_code);
+  }catch(e){}
+  return 'parent.html';
+};
 window.clearRoleFlags=function(){ try{ ['vyc_admin','vyc_team_admin','vyc_timer','vyc_coach','vyc_demo_role'].forEach(k=>localStorage.removeItem(k)); }catch(e){} };
 
 // ---- Download a meet's Meet Manager backup (private bucket meet-backups) under its original file name.

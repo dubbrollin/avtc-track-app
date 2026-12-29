@@ -127,10 +127,17 @@ let sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: 
 let me=null, myRegs=[], meets=[], athletes=[], events=[], entries=[], attendance=[], teamSettings={};
 
 window.mountLoginWidget(sb, $('loginWidget'), {hint:new URLSearchParams(location.search).get('code')?"Your team sent you a code to finish your athlete's registration. Sign in, or create an account with your email — then enter the code.":"Sign in with the email you used to register your athlete."});
+// Signing in here takes a parent to their team page first (team news); that page links back here. Not when the address asks for
+// something on this page: a team's code, a new sign-up, a tab, or the messages (alerts open parent.html#messages).
+$('loginWidget').addEventListener('click',e=>{ if(!e.target.closest('#authSignIn,#authGoogle')) return; const q=new URLSearchParams(location.search);
+  const stay=location.hash==='#messages'||['code','team','new','tab','meet','album','vuspreview'].some(k=>q.has(k));
+  try{ stay?sessionStorage.removeItem('vyc_parent_signin'):sessionStorage.setItem('vyc_parent_signin','1'); }catch(x){} },true);
 $('logout').onclick=()=>{ if(window.clearRoleFlags) window.clearRoleFlags(); sb.auth.signOut().then(()=>location.reload()); };
 sb.auth.onAuthStateChange(async(_e,session)=>{
   if(!session||window.__authDone===session.user.id) return; window.__authDone=session.user.id; me=session.user.email;
   sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { lock: (name, acquireTimeout, fn) => fn() } }); // rebuild client: the original can wedge after an OAuth redirect, hanging every later query forever
+  let fwd=false; try{ fwd=sessionStorage.getItem('vyc_parent_signin')==='1'; sessionStorage.removeItem('vyc_parent_signin'); }catch(e){}
+  if(fwd){ const to=await window.parentHome(sb,me); if(to!=='parent.html'){ location.replace(to); return; } }
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   document.getElementById('msgAlert').onclick=()=>document.getElementById('msgCard').scrollIntoView({behavior:'smooth',block:'start'}); // the notice stays until the messages have been read
   // Team Messenger (a paid team extra): messages from the coaches show here, and the parent can reply. Hidden when the team doesn't have it.
@@ -464,7 +471,7 @@ document.addEventListener('click',async e=>{
 // ---- Schedule: this season's meets for my athletes' team(s) — when, where they're going, who they're up against (opens Google Maps) ----
 // The parent's dashboard IS their team page: the hero, Home / Photos / Store / Volunteers tabs, team news and schedule, with
 // the parent's own cards (athletes, meet attendance, results) in the left column and team messages on the right.
-let hubTeam=null;
+let hubTeam=new URLSearchParams(location.search).get('team');   // the team page's button says which team
 async function mountHub(myTeams){
   if(!myTeams.length){ $('club').textContent='Parent Dashboard'; $('sub').classList.remove('hidden'); return; }
   const team=myTeams.includes(hubTeam)?hubTeam:myTeams[0]; hubTeam=team;
