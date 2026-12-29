@@ -78,7 +78,7 @@
   }
   function draw(){ try{
     var box=document.getElementById('getApp'); if(!box) return;
-    if(standalone()||(window.ORG&&window.ORG.inStoreApp)){ box.hidden=true; return; } // already in the app (home-screen or Google Play app)
+    if(window.IN_IOS||standalone()||(window.ORG&&window.ORG.inStoreApp)){ box.hidden=true; return; } // already in the app (home-screen or Google Play app)
     if(!document.getElementById('gaCss')){ var s=document.createElement('style'); s.id='gaCss'; s.textContent=CSS; document.head.appendChild(s); }
     var o=offer();
     var btn=o.play?'<a class="ga-btn" href="'+o.play+'" target="_blank" rel="noopener">\uD83D\uDCF2 '+o.label+'</a>'

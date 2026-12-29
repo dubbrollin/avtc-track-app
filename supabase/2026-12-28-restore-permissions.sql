@@ -59,6 +59,18 @@ revoke execute on function public.submit_coach_profile(text,text,text,text,text,
 revoke execute on function public.team_roster() from public, anon;
 revoke execute on function public.unlock_results(uuid,text) from public, anon;
 revoke execute on function public.vus_compute(uuid) from public, anon, authenticated;
+-- added 2026-12-29 (delete my account, chat word filter); skipped if those files have not been run yet
+do $$ declare f text; begin
+  foreach f in array array['account_deletion_check(uuid)','account_deletion_start(uuid,boolean,boolean,boolean)','finish_account_deletion(uuid,text)','cancel_account_deletion(uuid)','msg_not_allowed(text)','msg_words_guard()'] loop
+    if to_regprocedure('public.'||f) is not null then execute 'revoke execute on function public.'||f||' from public, anon, authenticated'; end if;
+  end loop;
+  foreach f in array array['finish_account_deletion(uuid,text)','cancel_account_deletion(uuid)'] loop
+    if to_regprocedure('public.'||f) is not null then execute 'revoke execute on function public.'||f||' from service_role'; end if;
+  end loop;
+  if to_regclass('public.account_deletion_requests') is not null then
+    revoke all on public.account_deletion_requests from anon, authenticated;
+  end if;
+end $$;
 
 -- visitors see only the public columns (not who created a meet or uploaded a result)
 revoke select on public.meets, public.results from anon;

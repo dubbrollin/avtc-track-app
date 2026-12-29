@@ -140,9 +140,9 @@ window.mountLoginWidget = function(sb, container, opts){
   const emailEl = g('#authEmail'), passEl = g('#authPass'), msgEl = g('#authMsg');
   const setMsg = (t, ok) => { msgEl.textContent = t; msgEl.className = 'text-sm mt-2 ' + (ok ? 'text-green-700' : 'text-red-600'); };
   // While a sign-in is on its way: grey the buttons out so a second tap can't double-send, then put them back.
-  const busy = async (fn) => { const bs = container.querySelectorAll('#authSignIn,#authSignUp,#authGoogle'); bs.forEach(b => b.disabled = true);
+  const busy = async (fn) => { const bs = container.querySelectorAll('#authSignIn,#authSignUp,#authGoogle,#authApple'); bs.forEach(b => b.disabled = true);
     try { await fn(); } catch (e) { setMsg(plain((e && e.message) || e)); } finally { bs.forEach(b => b.disabled = false); } };
-  const plain = m => /Failed to fetch|NetworkError|Load failed/i.test(m || '') ? "Can't reach the server. Check your internet connection and try again." : m;
+  const plain = m => /banned/i.test(m || '') ? window.WL_CLOSED : /Failed to fetch|NetworkError|Load failed/i.test(m || '') ? "Can't reach the server. Check your internet connection and try again." : m;
   // Enter in either box signs in (the widget can sit inside another form, so it must not submit that one).
   [emailEl, passEl].forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); g('#authSignIn').click(); } }));
   g('#authShow').onclick = () => { const show = passEl.type === 'password'; passEl.type = show ? 'text' : 'password';
@@ -163,7 +163,7 @@ window.mountLoginWidget = function(sb, container, opts){
   // New logins must prove the email is theirs: we email a link, and the login only works after they open it.
   const needConfirm = (email) => {
     msgEl.className = 'text-sm mt-2 text-green-700';
-    msgEl.innerHTML = 'Almost done — we emailed a link to <b></b>. Open that email and tap the link to confirm it is you — you will come right back here signed in. (Check spam too.) <button type="button" class="underline text-blue-700">Send it again</button>';
+    msgEl.innerHTML = 'Almost done — we emailed a link to <b></b>. Open that email and tap the link to confirm it is you — ' + (window.IN_IOS ? 'then come back to this app and sign in.' : 'you will come right back here signed in.') + ' (Check spam too.) <button type="button" class="underline text-blue-700">Send it again</button>';
     msgEl.querySelector('b').textContent = email;
     msgEl.querySelector('button').onclick = async () => {
       const { error } = await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: location.href.split('#')[0] } });
@@ -185,9 +185,15 @@ window.mountLoginWidget = function(sb, container, opts){
     });
   };
   g('#authGoogle').onclick = async () => {
+    if (window.IN_IOS) return inApp('google');
     const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.href.split('#')[0] } });
     if (error) setMsg(plain(error.message));
   };
+  // Inside the iPhone app Google opens in Apple's sign-in window, and Sign in with Apple is offered above it.
+  const inApp = provider => busy(async () => { setMsg('Signing in…', true); const r = await window.wlSignIn(sb, provider); setMsg(r.error || '', !r.error); });
+  if (window.IN_IOS) {
+    const b = window.wlSignInButtons(g('#authGoogle'), inApp); if (b) b.id = 'authApple'; else g('#authGoogle').previousElementSibling.style.display = 'none';
+  }
   container.querySelectorAll('[data-demo]').forEach(b => b.onclick = async () => {
     const d = (window.DEMO_LOGINS || []).find(x => x.key === b.dataset.demo); if (!d) return;
     setMsg('Opening the look-around view…', true);

@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=b4">
-<script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b6"></script>
+<script src="ios.js?v=1"></script><script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b7"></script>
 <style>
 .intro{background:var(--act);background-image:repeating-linear-gradient(100deg,rgba(255,255,255,.09) 0 2px,transparent 2px 46px);color:#fff;border-radius:10px;padding:18px 18px 16px;margin-bottom:14px}
 .intro h1{color:#fff!important;font-size:1.9rem}
@@ -40,7 +40,7 @@ ol.steps ul{list-style:disc;padding-left:1.1rem;margin-top:4px}
 .foot{font-size:.9rem;color:var(--muted);text-align:center;margin:18px 0 8px}
 .foot a{color:var(--act);text-decoration:underline}
 </style>
-<link rel="stylesheet" href="tw.css?v=d35322fe">
+<link rel="stylesheet" href="tw.css?v=bdcb78fb">
 </head><body class="text-gray-900"><header class="topnav"><div class="topnav-inner">
   <a class="brand" href="home.html">VYC <b>Track &amp; Field</b></a>
   <nav>
@@ -75,10 +75,10 @@ ol.steps ul{list-style:disc;padding-left:1.1rem;margin-top:4px}
   <section class="sect on" id="parents" role="tabpanel">
     <p class="lead">Everything a parent does happens on two pages: <b>Register</b> (once a season per athlete) and your <b>Parent Dashboard</b> (all season long).</p>
 
-    <details class="g" id="account"><summary><span class="ic">🔑</span><span>Create your account and sign in<small>Email + password, or Google</small></span></summary><div class="body">
+    <details class="g" id="account"><summary><span class="ic">🔑</span><span>Create your account and sign in<small>Email + password<span class="uses-google">, or Google</span></small></span></summary><div class="body">
       <ol class="steps">
         <li>Go to <a href="home.html">Home</a> and find <span class="ui">Already registered? Sign in</span>.</li>
-        <li>First time here? Enter your email, choose <span class="ui">First time? Create password</span> and pick a password (6+ characters). Or tap <span class="ui">Continue with Google</span>.</li>
+        <li>First time here? Enter your email, choose <span class="ui">First time? Create password</span> and pick a password (6+ characters).<span class="uses-google"> Or tap <span class="ui">Continue with Google</span>.</span></li>
         <li>Open the confirmation email we send and click the link. Not there? Check spam, or tap <span class="ui">Send it again</span>.</li>
         <li>Sign in. Parents land on the <a href="parent.html">Parent Dashboard</a>; coaches and team admins land on the Coach Dashboard.</li>
       </ol>
@@ -166,13 +166,13 @@ ol.steps ul{list-style:disc;padding-left:1.1rem;margin-top:4px}
       <p class="tip">A meet shows once your athlete is certified, their team is on that meet and you haven't answered "not coming".</p>
     </div></details>
 
-    <details class="g" id="alerts"><summary><span class="ic">🔔</span><span>Install the app and get message alerts on your phone</span></summary><div class="body">
+    <details class="g" id="alerts"><summary><span class="ic">🔔</span><span><span class="no-ios">Install the app and get</span><span class="ios-only">Get</span> message alerts on your phone</span></summary><div class="body">
       <ol class="steps">
-        <li><b>Get the app on your phone.</b> At the top of <a href="home.html">Home</a> or your <a href="parent.html">Parent Dashboard</a>, tap the yellow button. Android installs it for you; on iPhone, open the site in <b>Safari</b> first and the button shows the three steps.</li>
+        <li class="no-ios"><b>Get the app on your phone.</b> At the top of <a href="home.html">Home</a> or your <a href="parent.html">Parent Dashboard</a>, tap the yellow button. Android installs it for you; on iPhone, open the site in <b>Safari</b> first and the button shows the three steps.</li>
         <li>In your team messages, tap <span class="ui">🔔 My alerts</span>.</li>
         <li>Turn on <span class="ui">Notify this device</span> and allow notifications when your phone asks. You can also choose <span class="ui">Email me</span> or <span class="ui">Text me</span>.</li>
       </ol>
-      <p class="tip">On iPhone, alerts only work from the Home Screen app — not from a Safari tab. Team messages are available when your team has the paid extras on.</p>
+      <p class="tip"><span class="no-ios">On iPhone, alerts only work from the Home Screen app — not from a Safari tab. </span>Team messages are available when your team has the paid extras on.</p>
     </div></details>
   </section>
 
@@ -300,7 +300,7 @@ ol.steps ul{list-style:disc;padding-left:1.1rem;margin-top:4px}
         <li><b>Field events:</b> the data entry person at each pit opens their event. <span class="ui">1. Check in</span> everyone who is there, then <span class="ui">2. Enter marks</span> for only those athletes. Marks save as you type (feet-inches like <code>12-04.25</code>, <code>F</code> for a foul, <code>P</code> for a pass; high jump <code>O</code>, <code>XO</code>, <code>XXX</code> per bar height). Marks show on Live results within 30 seconds, labelled unofficial.</li>
         <li><b>Meet Manager laptop:</b> on the <span class="ui">Meet Manager table</span> tab tap <span class="ui">Download new heats</span>, then in Meet Manager use File › Import › Semi-Colon Delimited Rosters/Entries (answer <b>No</b> to "Only update seed times?") and seed the event. For field marks, connect Meet Manager's FieldLynx folder on the same tab and press <b>F3</b> on the Run screen to pull them in.</li>
       </ol>
-      <p class="tip"><b>Volunteers:</b> on the <span class="ui">Volunteers &amp; codes</span> tab, give each team only its own code for today. A volunteer signs in on this page with their own email or Google, types their name and team code, and picks their event. One person at a time can enter each field event, and two the running events; they sign out (or switch) to free the spot. Every change is saved on the <span class="ui">Change log</span> tab (admins) with who, team, before, after and time. Calls show on the Call Room and on the parents' <a href="callboard.html">Call Board</a>.</p>
+      <p class="tip"><b>Volunteers:</b> on the <span class="ui">Volunteers &amp; codes</span> tab, give each team only its own code for today. A volunteer signs in on this page with their own email<span class="uses-google"> or Google</span>, types their name and team code, and picks their event. One person at a time can enter each field event, and two the running events; they sign out (or switch) to free the spot. Every change is saved on the <span class="ui">Change log</span> tab (admins) with who, team, before, after and time. Calls show on the Call Room and on the parents' <a href="callboard.html">Call Board</a>.</p>
       <p class="tip">Event limits (rule IV.C.1) are enforced and can't be overridden. Data entry people are added by a site admin on the page's Data entry tab and can use only this page. Meet Manager lane setup (once per meet file) is in the staging guide your site admin has. Official results still come from the Meet Manager backup after the meet.</p>
       <div style="display:flex;gap:10px;overflow-x:auto;margin-top:10px">
         <figure style="margin:0;flex:0 0 31%;min-width:150px"><img src="img/staging-track.jpg" alt="Track staging: athletes at final call ticked, with season bests and the Seed heats button" loading="lazy" style="width:100%;border-radius:10px;border:1px solid #d6dce6"><figcaption style="font-size:12px;color:#5b6577;margin-top:4px">1. Tick who's at final call</figcaption></figure>

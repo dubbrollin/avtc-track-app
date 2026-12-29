@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=b4">
-<script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b6"></script>
+<script src="ios.js?v=1"></script><script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b7"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&display=swap" rel="stylesheet">
@@ -44,7 +44,7 @@
   .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #d1d5db;border-radius:999px;padding:6px 12px;background:#fff;font-size:14px;cursor:pointer}
   .chip:has(input:checked){border-color:#2563eb;background:#eff6ff;color:#1e40af;font-weight:600}
 </style>
-<link rel="stylesheet" href="tw.css?v=d35322fe">
+<link rel="stylesheet" href="tw.css?v=bdcb78fb">
 </head>
 <body class="text-gray-900">
 <header class="topnav"><div class="topnav-inner">
@@ -102,7 +102,7 @@
   <!-- ================= PARENT: create a sign-in (step 3), then on to the Parent Dashboard ================= -->
   <div id="parentAcctCard" class="card hidden">
     <h2 class="font-bold text-lg mb-1">3. Create your sign-in</h2>
-    <p class="text-sm text-gray-600 mb-3">Use your email and a password (or Google). Next you'll go to your <b>Parent Dashboard</b>, where you register your athlete — and any brothers or sisters.</p>
+    <p class="text-sm text-gray-600 mb-3">Use your email and a password<span class="uses-google"> (or Google)</span>. Next you'll go to your <b>Parent Dashboard</b>, where you register your athlete — and any brothers or sisters.</p>
     <div id="parentLoginWidget"></div>
   </div>
 
@@ -250,9 +250,9 @@
           <div><label class="f">Choose a password</label><input type="password" id="parentPass" autocomplete="new-password"></div>
           <div><label class="f">Confirm password</label><input type="password" id="parentPass2" autocomplete="new-password"></div>
         </div>
-        <p class="text-xs text-gray-500 mt-1">At least 6 characters. Or skip the password and use Google instead:</p>
+        <p class="text-xs text-gray-500 mt-1">At least 6 characters.<span class="uses-google"> Or skip the password and use Google instead:</span></p>
         <button type="button" id="parentGoogleBtn" class="btn bg-white border mt-2">Sign up with Google instead</button>
-        <p class="text-xs text-amber-700 mt-1">Signing up with Google will take you to Google and bring you back to this page — you'll need to re-fill the form below after.</p>
+        <p class="no-ios text-xs text-amber-700 mt-1">Signing up with Google will take you to Google and bring you back to this page — you'll need to re-fill the form below after.</p>
       </div>
     </div>
   </div>
@@ -406,12 +406,12 @@
   </div>
   <div class="card">
     <h2 class="font-bold text-lg mb-1">Last step — create your sign-in</h2>
-    <p class="text-sm text-gray-600 mb-2">Fill in everything above first, then finish with Google or an email and password.</p>
+    <p class="text-sm text-gray-600 mb-2">Fill in everything above first, then finish with <span class="uses-google">Google or </span>an email and password.</p>
     <div id="coachAcctGoogleDone" class="hidden text-sm text-green-700 font-semibold mb-2"></div>
     <div id="coachAcctFields">
       <button type="button" id="coachGoogleBtn" class="btn bg-white border w-full">Finish with Google</button>
-      <p class="text-xs text-gray-500 mt-1">We'll save your answers, take you to Google, then send you straight to your coach status page.</p>
-      <div class="flex items-center gap-2 my-3 text-xs text-gray-400"><div class="flex-1 border-t"></div>or use a password<div class="flex-1 border-t"></div></div>
+      <p class="no-ios text-xs text-gray-500 mt-1">We'll save your answers, take you to Google, then send you straight to your coach status page.</p>
+      <div class="uses-google flex items-center gap-2 my-3 text-xs text-gray-400"><div class="flex-1 border-t"></div>or use a password<div class="flex-1 border-t"></div></div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div><label class="f">Email</label><input type="email" id="cEmail"></div>
         <div></div>
@@ -463,11 +463,11 @@
   </div>
   <div class="card">
     <h2 class="font-bold text-lg mb-1">Last step — create your sign-in</h2>
-    <p class="text-sm text-gray-600 mb-2">Fill in everything above first, then finish with Google or an email and password.</p>
+    <p class="text-sm text-gray-600 mb-2">Fill in everything above first, then finish with <span class="uses-google">Google or </span>an email and password.</p>
     <div id="adminAcctGoogleDone" class="hidden text-sm text-green-700 font-semibold mb-2"></div>
     <div id="adminAcctFields">
       <button type="button" id="adminGoogleBtn" class="btn bg-white border w-full">Finish with Google</button>
-      <div class="flex items-center gap-2 my-3 text-xs text-gray-400"><div class="flex-1 border-t"></div>or use a password<div class="flex-1 border-t"></div></div>
+      <div class="uses-google flex items-center gap-2 my-3 text-xs text-gray-400"><div class="flex-1 border-t"></div>or use a password<div class="flex-1 border-t"></div></div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div><label class="f">Email</label><input type="email" id="aEmail"></div>
         <div></div>
@@ -498,11 +498,11 @@
   </div>
   <div class="card">
     <h2 class="font-bold text-lg mb-1">Last step — create your sign-in</h2>
-    <p class="text-sm text-gray-600 mb-2">Fill in everything above first, then finish with Google or an email and password.</p>
+    <p class="text-sm text-gray-600 mb-2">Fill in everything above first, then finish with <span class="uses-google">Google or </span>an email and password.</p>
     <div id="timerAcctGoogleDone" class="hidden text-sm text-green-700 font-semibold mb-2"></div>
     <div id="timerAcctFields">
       <button type="button" id="timerGoogleBtn" class="btn bg-white border w-full">Finish with Google</button>
-      <div class="flex items-center gap-2 my-3 text-xs text-gray-400"><div class="flex-1 border-t"></div>or use a password<div class="flex-1 border-t"></div></div>
+      <div class="uses-google flex items-center gap-2 my-3 text-xs text-gray-400"><div class="flex-1 border-t"></div>or use a password<div class="flex-1 border-t"></div></div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div><label class="f">Email</label><input type="email" id="tEmail"></div>
         <div></div>
@@ -616,6 +616,7 @@ const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth
 
 // ---- account creation (password or Google) alongside registration — replaces old magic-link login ----
 let authSession=null;
+const OR_GOOGLE=window.IN_IOS&&!window.wlGoogleOn()?'.':', or use "Finish with Google."';
 sb.auth.getSession().then(({data})=>{ authSession=data.session; reflectAcctState(); setTimeout(resumeAllGoogle,0); });
 sb.auth.onAuthStateChange((_e,s)=>{ authSession=s; reflectAcctState(); setTimeout(resumeAllGoogle,0); });
 function resumeAllGoogle(){ ['resumeGoogleCoach','resumeGoogleAdmin','resumeGoogleTimer'].forEach(f=>window[f]&&window[f]()); }
@@ -624,16 +625,23 @@ function reflectAcctState(){
   ['parent','coach','admin','timer'].forEach(prefix=>{
     const done=$(prefix+'AcctGoogleDone'), fields=$(prefix+'AcctFields');
     if(!done||!fields) return;
-    if(email){ done.textContent=`Signed in with Google as ${email} — you're all set, no password needed.`; done.classList.remove('hidden'); fields.classList.add('hidden'); }
+    if(email){ done.textContent=`Signed in ${window.IN_IOS?'':'with Google '}as ${email} — you're all set, no password needed.`; done.classList.remove('hidden'); fields.classList.add('hidden'); }
     else { done.classList.add('hidden'); fields.classList.remove('hidden'); }
   });
 }
 $('viaEmail').addEventListener('change',()=>$('parentAcctWrap').classList.toggle('hidden',!$('viaEmail').checked));
-$('parentGoogleBtn').onclick=async()=>{
-  if(!(await uiConfirm("This will take you to Google and bring you back here — you'll need to re-fill this form afterward. Continue?"))) return;
-  await sb.auth.signInWithOAuth({provider:'google', options:{redirectTo:location.href.split('#')[0]}});
-};
-$('coachGoogleBtn').onclick=async()=>{
+// Website: Google takes over the page and sends the person back. iPhone app: a sign-in window opens over this page, so nothing typed is lost.
+async function goSignIn(provider,back,pending){
+  if(!window.IN_IOS) return sb.auth.signInWithOAuth({provider:'google', options:{redirectTo:back}});
+  const r=await window.wlSignIn(sb,provider);
+  if(r.error||r.cancelled){ if(pending) sessionStorage.removeItem(pending); if(r.error) await uiAlert(r.error); }
+}
+function signInWith(btn,run){ $(btn).onclick=()=>run('google'); window.wlSignInButtons($(btn),run); }
+signInWith('parentGoogleBtn',async provider=>{
+  if(!window.IN_IOS&&!(await uiConfirm("This will take you to Google and bring you back here — you'll need to re-fill this form afterward. Continue?"))) return;
+  await goSignIn(provider,location.href.split('#')[0]);
+});
+signInWith('coachGoogleBtn',async provider=>{
   // Answers come first: check the whole form, save the answers, THEN go to Google. We finish the registration when Google sends them back.
   const form=$('coachForm'); const msg=$('coachMsg');
   // the email/password boxes aren't needed for Google
@@ -642,8 +650,8 @@ $('coachGoogleBtn').onclick=async()=>{
     const d=collectCoach();
     sessionStorage.setItem('vycCoachPending', JSON.stringify(d));
   }catch(err){ msg.textContent='Error: '+(err.message||err); msg.className='text-sm mt-2 text-red-600'; return; }
-  await sb.auth.signInWithOAuth({provider:'google', options:{redirectTo:location.href.split('#')[0].split('?')[0]+'?role=coach'}});
-};
+  await goSignIn(provider,location.href.split('#')[0].split('?')[0]+'?role=coach','vycCoachPending');
+});
 // Reads + checks the coach questions. Throws a plain-English error if something's missing.
 function coachPicks(){ const p=[...document.querySelectorAll('input[name=cSport]:checked')].map(x=>x.value); return {sports:p.filter(x=>x!=='VUS'), vus:p.includes('VUS')}; }
 function paintCoachSports(){
@@ -765,13 +773,13 @@ function saveAdminViaLogin(client,d){
     p_bg_date:d.bg, p_usatf:d.usatf, p_usatf_date:d.usatfDate, p_contract:true, p_president:d.president });
 }
 const ADMIN_DONE='Team admin request submitted! A site admin or your team\'s team admin will review and approve it.';
-$('adminGoogleBtn').onclick=async()=>{
+signInWith('adminGoogleBtn',async provider=>{
   const form=$('adminForm'), msg=$('adminMsg');
   if(!form.reportValidity()) return;
   try{ sessionStorage.setItem('vycAdminPending', JSON.stringify(collectAdmin())); }
   catch(err){ msg.textContent='Error: '+(err.message||err); msg.className='text-sm mt-2 text-red-600'; return; }
-  await sb.auth.signInWithOAuth({provider:'google', options:{redirectTo:location.href.split('#')[0].split('?')[0]+'?role=admin'}});
-};
+  await goSignIn(provider,location.href.split('#')[0].split('?')[0]+'?role=admin','vycAdminPending');
+});
 let adminResumed=false;
 window.resumeGoogleAdmin=async function(){
   if(adminResumed||!authSession) return;
@@ -794,8 +802,8 @@ $('adminForm').addEventListener('submit', async(e)=>{
       const {error}=await saveAdminViaLogin(sb,d); if(error) throw error; verifyUsatfAfterSignup(d);
     } else {
       const email=$('aEmail').value.trim(), p1=$('aPass').value, p2=$('aPass2').value;
-      if(!email) throw new Error('Please enter your email, or use "Finish with Google."');
-      if(!p1||!p2) throw new Error('Please choose a password, or use "Finish with Google."');
+      if(!email) throw new Error('Please enter your email'+OR_GOOGLE);
+      if(!p1||!p2) throw new Error('Please choose a password'+OR_GOOGLE);
       if(p1.length<6) throw new Error('Password must be at least 6 characters.');
       if(p1!==p2) throw new Error('Passwords do not match.');
       const {error}=await sb.from('coaches').insert({
@@ -827,12 +835,12 @@ function collectTimer(){
 }
 const saveTimerViaLogin=(client,d)=>client.rpc('submit_timer_request',{ p_first:d.first, p_last:d.last, p_phone:d.phone, p_team:null, p_contract:true });
 const TIMER_DONE='Timer registration submitted! A VYC site admin will review and approve it. Once approved, sign in on Meet Admin to download entries and upload results for any meet.';
-$('timerGoogleBtn').onclick=async()=>{
+signInWith('timerGoogleBtn',async provider=>{
   const msg=$('timerMsg'); if(!$('timerForm').reportValidity()) return;
   try{ sessionStorage.setItem('vycTimerPending', JSON.stringify(collectTimer())); }
   catch(err){ msg.textContent='Error: '+(err.message||err); msg.className='text-sm mt-2 text-red-600'; return; }
-  await sb.auth.signInWithOAuth({provider:'google', options:{redirectTo:location.href.split('#')[0].split('?')[0]+'?role=timer'}});
-};
+  await goSignIn(provider,location.href.split('#')[0].split('?')[0]+'?role=timer','vycTimerPending');
+});
 let timerResumed=false;
 window.resumeGoogleTimer=async function(){
   if(timerResumed||!authSession) return;
@@ -854,8 +862,8 @@ $('timerForm').addEventListener('submit', async(e)=>{
     if(authSession){ const {error}=await saveTimerViaLogin(sb,d); if(error) throw error; }
     else {
       const email=$('tEmail').value.trim(), p1=$('tPass').value, p2=$('tPass2').value;
-      if(!email) throw new Error('Please enter your email, or use "Finish with Google."');
-      if(!p1||!p2) throw new Error('Please choose a password, or use "Finish with Google."');
+      if(!email) throw new Error('Please enter your email'+OR_GOOGLE);
+      if(!p1||!p2) throw new Error('Please choose a password'+OR_GOOGLE);
       if(p1.length<6) throw new Error('Password must be at least 6 characters.');
       if(p1!==p2) throw new Error('Passwords do not match.');
       const {error}=await sb.from('coaches').insert({ season_year:CFG.SEASON_YEAR, first_name:d.first, last_name:d.last, email, phone:d.phone,
@@ -1508,8 +1516,8 @@ $('coachForm').addEventListener('submit', async(e)=>{
       e.target.reset(); bgCheckHint(); paintCoachSports(); return;
     }
     const email=$('cEmail').value.trim(), cp1=$('cPass').value, cp2=$('cPass2').value;
-    if(!email) throw new Error('Please enter your email, or use "Finish with Google."');
-    if(!cp1||!cp2) throw new Error('Please choose a password, or use "Finish with Google."');
+    if(!email) throw new Error('Please enter your email'+OR_GOOGLE);
+    if(!cp1||!cp2) throw new Error('Please choose a password'+OR_GOOGLE);
     if(cp1.length<6) throw new Error('Password must be at least 6 characters.');
     if(cp1!==cp2) throw new Error('Passwords do not match.');
     if(d.sports.length){

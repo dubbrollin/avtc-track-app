@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=b4">
-<script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b6"></script>
+<script src="ios.js?v=1"></script><script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b7"></script>
 <style>
 .intro{background:var(--act);background-image:repeating-linear-gradient(100deg,rgba(255,255,255,.09) 0 2px,transparent 2px 46px);color:#fff;border-radius:10px;padding:18px 18px 16px;margin-bottom:14px}
 .intro h1{color:#fff!important;font-size:1.9rem}
@@ -39,7 +39,7 @@ table.div th{background:var(--soft)}
 .foot a{color:var(--act);text-decoration:underline}
 .hide{display:none!important}
 </style>
-<link rel="stylesheet" href="tw.css?v=d35322fe">
+<link rel="stylesheet" href="tw.css?v=bdcb78fb">
 </head><body class="text-gray-900"><header class="topnav"><div class="topnav-inner">
   <a class="brand" href="home.html">VYC <b>Track &amp; Field</b></a>
   <nav>
@@ -74,9 +74,9 @@ table.div th{background:var(--soft)}
 
   <section data-cat><h2 class="cat" id="c-account">Account &amp; sign-in</h2>
     <details class="q"><summary>How do I sign in? Is there a magic link?</summary><div class="a">
-      <p>No magic link — sign in with your email and password, or tap <span class="ui">Continue with Google</span>. First time? Choose <span class="ui">First time? Create password</span>.</p></div></details>
+      <p>No magic link — sign in with your email and password<span class="uses-google">, or tap <span class="ui">Continue with Google</span></span>. First time? Choose <span class="ui">First time? Create password</span>.</p></div></details>
     <details class="q"><summary>It says "Wrong email/password." What do I do?</summary><div class="a">
-      <p>Usually it means you haven't set a password yet. Tap <span class="ui">First time? Create password</span> with the same email you registered with. If you signed up with Google, use <span class="ui">Continue with Google</span> instead.</p></div></details>
+      <p>Usually it means you haven't set a password yet. Tap <span class="ui">First time? Create password</span> with the same email you registered with.<span class="uses-google"> If you signed up with Google, use <span class="ui">Continue with Google</span> instead.</span></p></div></details>
     <details class="q"><summary>I never got the confirmation email.</summary><div class="a">
       <p>Check your spam or promotions folder, then tap <span class="ui">Send it again</span> on the sign-in screen. The link must be opened before you can sign in.</p></div></details>
     <details class="q"><summary>Which email should I use?</summary><div class="a">
@@ -151,11 +151,13 @@ table.div th{background:var(--soft)}
   </section>
 
   <section data-cat><h2 class="cat" id="c-app">App &amp; alerts</h2>
-    <details class="q"><summary>Is there an app to download?</summary><div class="a">
+    <details class="q no-ios"><summary>Is there an app to download?</summary><div class="a">
       <p>Yes. At the top of <a href="home.html">Home</a> or your <a href="parent.html">Parent Dashboard</a>, tap the yellow button. Android installs it for you; on iPhone, open the site in Safari first and the button shows the three steps.</p></div></details>
     <details class="q"><summary>How do I get message notifications on my phone?</summary><div class="a">
       <p>Open team messages, tap <span class="ui">🔔 My alerts</span>, turn on <span class="ui">Notify this device</span> and allow notifications. You can also choose email or text alerts. <a href="howto.html#alerts">Guide</a></p></div></details>
-    <details class="q"><summary>I'm on iPhone and I'm not getting notifications.</summary><div class="a">
+    <details class="q ios-only"><summary>I'm not getting notifications.</summary><div class="a">
+      <p>Open iPhone Settings, Notifications, this app, and allow notifications. Then open team messages, tap <span class="ui">🔔 My alerts</span> and turn on <span class="ui">Notify this device</span>.</p></div></details>
+    <details class="q no-ios"><summary>I'm on iPhone and I'm not getting notifications.</summary><div class="a">
       <p>iPhone only sends notifications to the Home Screen app. Add the site to your Home Screen from Safari, open it from that icon, then turn on <span class="ui">Notify this device</span> again.</p></div></details>
     <details class="q"><summary>I don't see Team messages, Livestream, Photos or Store.</summary><div class="a">
       <p>Those are team extras your team turns on. If your team doesn't have them, they won't appear.</p></div></details>

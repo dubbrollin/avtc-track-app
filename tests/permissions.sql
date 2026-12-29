@@ -7,7 +7,8 @@ do $$
 declare f record; bad text := '';
 begin
   for f in select p.oid, p.proname from pg_proc p where p.pronamespace='public'::regnamespace and p.proname in
-    ('fee_build_lines','fee_list_sync','fee_rebuild_family','fee_recalc','vus_compute','msg_notify_targets','msg_person','msg_push_result') loop
+    ('fee_build_lines','fee_list_sync','fee_rebuild_family','fee_recalc','vus_compute','msg_notify_targets','msg_person','msg_push_result',
+     'account_deletion_check','account_deletion_start','finish_account_deletion','cancel_account_deletion','msg_not_allowed','msg_words_guard') loop
     if has_function_privilege('anon', f.oid, 'execute') or has_function_privilege('authenticated', f.oid, 'execute') then bad := bad||' '||f.proname; end if;
     if f.proname in ('msg_notify_targets','msg_push_result') and not has_function_privilege('service_role', f.oid, 'execute') then raise exception 'FAIL: the server lost %', f.proname; end if;
   end loop;
@@ -16,6 +17,7 @@ begin
     if has_function_privilege('anon', f.oid, 'execute') then bad := bad||' anon:'||f.proname; end if;
     if not has_function_privilege('authenticated', f.oid, 'execute') then raise exception 'FAIL: signed-in users lost %', f.proname; end if;
   end loop;
+  if has_table_privilege('authenticated','public.account_deletion_requests','select') or has_table_privilege('anon','public.account_deletion_requests','select') then bad := bad||' table:account_deletion_requests'; end if;
   if has_column_privilege('anon','public.results','entered_by','select') then bad := bad||' results.entered_by'; end if;
   if has_column_privilege('anon','public.results','source','select') then bad := bad||' results.source'; end if;
   if has_column_privilege('anon','public.meets','created_by','select') then bad := bad||' meets.created_by'; end if;

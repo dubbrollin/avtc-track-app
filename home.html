@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=b4">
-<script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b6"></script>
+<script src="ios.js?v=1"></script><script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b7"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script><script src="shared.js"></script>
 <style>
@@ -20,7 +20,7 @@
   .tile:hover{border-color:#2563eb}
   #logoImg{display:none}
 </style>
-<link rel="stylesheet" href="tw.css?v=d35322fe">
+<link rel="stylesheet" href="tw.css?v=bdcb78fb">
 </head>
 <body class="text-gray-900">
 <header class="topnav"><div class="topnav-inner">
@@ -59,6 +59,7 @@
         <a id="homeGo" class="btn bg-blue-600 text-white px-4 py-2 no-underline" href="parent.html">Go to my dashboard</a>
         <button type="button" id="homeOut" class="btn bg-gray-200 px-4 py-2">Sign out</button>
       </div>
+      <p class="mt-2"><a class="underline text-gray-500 text-xs" href="delete-account.html">Delete my account</a></p>
     </div>
   </div>
 
@@ -125,7 +126,7 @@ let sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: 
 window.mountLoginWidget(sb, $('homeLogin'), {hint:'Coaches, parents, team admins and timers: sign in with the email you registered with.'});
 $('homeOut').onclick=async()=>{ await window.endLookAround(sb); location.reload(); };
 // Only forward someone who signed in from this page just now (a Google sign-in comes back here first), not anyone visiting Home while signed in.
-$('homeLogin').addEventListener('click',e=>{ if(e.target.closest('#authSignIn,#authGoogle')) try{ sessionStorage.setItem('vyc_home_signin','1'); }catch(x){} },true);
+$('homeLogin').addEventListener('click',e=>{ if(e.target.closest('#authSignIn,#authGoogle,#authApple')) try{ sessionStorage.setItem('vyc_home_signin','1'); }catch(x){} },true);
 sb.auth.onAuthStateChange(async(_e,session)=>{
   const user=session&&session.user; if(!user) return;
   if(window.__authDone===user.id) return; window.__authDone=user.id;

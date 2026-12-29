@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#001C3B">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<title>Delete my account</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="theme.css?v=b4">
+<script src="ios.js?v=1"></script><script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b7"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="shared.js"></script>
+<style>
+  body{background:#f3f4f6}
+  .card{background:#fff;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .card h2{font-size:1.1rem;font-weight:700;margin:14px 0 4px}
+  .card ul{list-style:disc;padding-left:1.25rem}.card li{margin:4px 0}
+  #delBtn{background:#b91c1c;color:#fff;width:100%;min-height:48px}#delBtn:disabled{opacity:.5}
+  #word{font-size:16px;letter-spacing:.06em}
+</style>
+<link rel="stylesheet" href="tw.css?v=bdcb78fb">
+</head>
+<body class="text-gray-900">
+<header class="topnav"><div class="topnav-inner">
+  <a class="brand" href="home.html">VYC Track &amp; Field</a>
+</div></header>
+
+<main class="max-w-xl mx-auto px-4 sm:px-6 py-6">
+  <section class="card">
+    <h1 class="text-2xl font-bold">Delete my account</h1>
+    <p id="status" class="text-gray-600 mt-1" role="status">Loading…</p>
+    <div id="login" class="mt-3 hidden"></div>
+    <button type="button" id="retry" class="btn bg-gray-200 mt-3 hidden">Try again</button>
+  </section>
+
+  <section id="lastAdmin" class="card hidden" style="border:2px solid #f59e0b">
+    <h2 style="margin-top:0">You are the only admin</h2>
+    <p id="lastAdminText"></p>
+    <p class="mt-2">Need help? Write to <a class="underline text-blue-700" href="mailto:apps@warnerlegacyholdings.com?subject=Delete%20my%20account">apps@warnerlegacyholdings.com</a>.</p>
+    <p class="mt-2"><a class="underline text-blue-700" href="home.html">Back to Home</a></p>
+  </section>
+
+  <section id="form" class="card hidden">
+    <p>You are signed in as <b id="who"></b>.</p>
+    <h2>What happens right away</h2>
+    <ul><li>You are signed out on every device and can't sign in again.</li><li>Your alerts are turned off.</li></ul>
+    <h2>What we delete within 30 days</h2>
+    <ul>
+      <li>Your sign-in and your coach, timer or admin profile, if you have one</li>
+      <li>Your alert settings and volunteer sign-ups</li>
+      <li>Your name on team messages, and any files you attached. The words of a message and photos you shared with the team stay, without your name.</li>
+    </ul>
+    <h2>What may be kept</h2>
+    <ul>
+      <li>Payment records and other records the law requires, or that are needed to settle a dispute or prevent fraud</li>
+      <li>Published meet results, without the athlete's name if you ask us to delete your child's records</li>
+      <li>Your child's registration, which stays with the league unless you tick the box below</li>
+    </ul>
+    <label class="flex items-start gap-2 mt-4 p-3 border rounded"><input type="checkbox" id="kids" class="mt-1" style="width:20px;height:20px;flex:none">
+      <span><b>Also delete my child's records</b><br><span class="text-sm text-gray-600"><span id="kidNames"></span>This removes the registration, medical and emergency details, birth document, fees and meet entries. Your child comes off the team's roster and can't compete until registered again.</span></span></label>
+    <label class="block mt-4 font-semibold" for="word">Type DELETE to confirm</label>
+    <input id="word" class="w-full border rounded p-2 mt-1" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
+    <button type="button" id="delBtn" class="btn mt-3" disabled>Delete my account</button>
+    <p id="msg" class="text-sm mt-2 text-red-600" role="alert"></p>
+    <p class="text-center mt-2"><a class="underline text-blue-700" href="home.html">Keep my account</a></p>
+  </section>
+
+  <section id="done" class="card hidden" tabindex="-1">
+    <h2 style="margin-top:0">Your request is in</h2>
+    <p id="doneText"></p>
+    <p id="doneApple" class="mt-2 hidden">You used Sign in with Apple. You can also remove this app on your iPhone: Settings, your name, Sign in with Apple.</p>
+    <p class="mt-2">Changed your mind? Write to <a class="underline text-blue-700" href="mailto:apps@warnerlegacyholdings.com?subject=Keep%20my%20account">apps@warnerlegacyholdings.com</a> before we finish.</p>
+    <a class="btn bg-blue-600 text-white mt-3 inline-block no-underline px-4 py-2" href="home.html">Done</a>
+  </section>
+  <p class="text-center text-sm text-gray-500"><a class="underline" href="privacy.html#delete">Privacy Policy</a></p>
+</main>
+
+<script>
+const CFG = window.APP_CONFIG, $ = id => document.getElementById(id);
+const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { lock: (name, acquireTimeout, fn) => fn() } });
+const show = (id, on) => $(id).classList.toggle('hidden', !on);
+let info = null, finished = false;
+
+// The server decides who is asking and what can be deleted; this page only shows it.
+async function ask(body) {
+  const { data, error } = await sb.functions.invoke('delete-account', { body });
+  if (!error) return data;
+  let j = {}; try { j = await error.context.json(); } catch (e) {}
+  if (j.reason) return j;
+  const e = new Error(j.error || "Can't reach the server. Check your internet connection and try again."); e.code = error.context && error.context.status; throw e;
+}
+function lastAdmin(names) {
+  $('lastAdminText').textContent = 'You are the only league admin. If your account goes, nobody can run the league. Make someone else an admin first, then come back here.';
+  show('lastAdmin', true); show('form', false);
+}
+let loading = false;
+async function load() {
+  if (finished || loading) return; loading = true;
+  try {
+    const { data } = await sb.auth.getSession();
+    show('retry', false);
+    if (!data.session) {
+      $('status').textContent = 'Sign in first, so we know which account to delete.'; show('form', false);
+      if (!$('login').childElementCount) window.mountLoginWidget(sb, $('login'), { hint: 'Sign in to the account you want to delete.' });
+      show('login', true); return;
+    }
+    show('login', false); $('status').textContent = 'Loading your account…';
+    info = await ask({ op: 'check' });
+    $('status').textContent = info.open ? 'You already asked us to delete this account.' : 'Please read this first. We can\'t undo it once it is finished.';
+    if (info.open) return;
+    if (info.demo) { $('status').textContent = "This is a shared demo account, so it can't be deleted."; return; }
+    if (info.last_admin_of.length) { $('status').textContent = ''; return lastAdmin(info.last_admin_of); }
+    $('who').textContent = info.email;
+    $('kidNames').textContent = info.children.length ? info.children.join(', ') + '. ' : '';
+    show('form', true);
+  } catch (e) { $('status').textContent = e.message; show('retry', true); }
+  finally { loading = false; }
+}
+$('retry').onclick = load;
+$('word').oninput = () => { $('delBtn').disabled = $('word').value.trim().toUpperCase() !== 'DELETE'; };
+$('delBtn').onclick = async () => {
+  const btn = $('delBtn'); btn.disabled = true; $('msg').textContent = ''; btn.textContent = 'Sending your request…';
+  const back = t => { btn.textContent = 'Delete my account'; btn.disabled = false; $('msg').textContent = t || ''; };
+  let code = null;
+  if (window.IN_IOS && info.uses_apple) {   // Apple asks once more, so we can end Sign in with Apple too
+    try { code = await window.wlAppleCode(); } catch (e) { if (e.message === 'cancelled') return back('Nothing was deleted. To go on, confirm with Apple when asked.'); }
+  }
+  try {
+    const r = await ask({ op: 'request', confirm: $('word').value, children: $('kids').checked, apple_code: code });
+    if (r.reason === 'last_admin') { back(); return lastAdmin(r.last_admin_of); }
+    finished = true;
+    if (window.clearRoleFlags) window.clearRoleFlags();
+    await window.wlPush.forget();
+    try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
+    show('form', false); show('login', false); $('status').textContent = '';
+    $('doneText').textContent = 'You are signed out and your alerts are off. We will finish within 30 days.' + (r.emailed ? ' We emailed a confirmation to ' + info.email + '.' : '');
+    show('doneApple', info.uses_apple && !code); show('done', true); $('done').focus();
+  } catch (e) { back(e.message); }
+};
+sb.auth.onAuthStateChange(() => setTimeout(load, 0));
+load();
+</script>
+</body>
+</html>

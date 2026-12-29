@@ -348,18 +348,19 @@ window.mountMessenger=async function(root, opts){
   /* ---------- app notifications on this device (web push through the app's service worker) ---------- */
   const PUSH_KEY=(window.APP_CONFIG||{}).VAPID_PUBLIC_KEY||'';
   const b64u=s=>{ const b=atob((s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from(b,c=>c.charCodeAt(0)); };
-  const deviceName=()=>{ const u=navigator.userAgent||''; const os=/iPhone|iPad|iPod/.test(u)?'iPhone/iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'device';
+  const deviceName=()=>{ if(window.IN_IOS) return 'iPhone app'; const u=navigator.userAgent||''; const os=/iPhone|iPad|iPod/.test(u)?'iPhone/iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'device';
     const br=/Edg\//.test(u)?'Edge':/CriOS|Chrome/.test(u)?'Chrome':/FxiOS|Firefox/.test(u)?'Firefox':/Safari/.test(u)?'Safari':'browser'; return `${br} on ${os}`; };
   const standalone=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
   const ios=()=>/iPhone|iPad|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   // 'on' | 'off' | 'blocked' | 'install' (iPhone: add to Home Screen first) | 'unsupported'
-  async function pushState(){ try{ if(!PUSH_KEY||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)) return ios()&&!standalone()?'install':'unsupported';
+  async function pushState(){ if(window.IN_IOS) return window.wlPush.state(sb); try{ if(!PUSH_KEY||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)) return ios()&&!standalone()?'install':'unsupported';
       const reg=await navigator.serviceWorker.getRegistration(); if(!reg) return 'unsupported'; if(Notification.permission==='denied') return 'blocked';
       const sub=await reg.pushManager.getSubscription(); return sub?'on':'off'; }catch(e){ return 'unsupported'; } }
-  async function pushOn(){ const perm=await Notification.requestPermission(); if(perm!=='granted') throw new Error('Notifications are blocked for this site — allow them in your browser settings, then try again.');
+  async function pushOn(){ if(window.IN_IOS) return window.wlPush.on(sb); const perm=await Notification.requestPermission(); if(perm!=='granted') throw new Error('Notifications are blocked for this site — allow them in your browser settings, then try again.');
     const reg=await navigator.serviceWorker.getRegistration(); const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(PUSH_KEY)}); const j=sub.toJSON();
     const {error}=await sb.rpc('msg_push_subscribe',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_device:deviceName()}); if(error){ try{ await sub.unsubscribe(); }catch(e){} throw error; } }
-  async function pushOff(){ const reg=await navigator.serviceWorker.getRegistration(); const sub=reg&&await reg.pushManager.getSubscription(); if(!sub) return;
+  if(window.IN_IOS) window.wlPush.state(sb);   // Apple can give the phone a new address: save it again when messages open
+  async function pushOff(){ if(window.IN_IOS) return window.wlPush.off(sb); const reg=await navigator.serviceWorker.getRegistration(); const sub=reg&&await reg.pushManager.getSubscription(); if(!sub) return;
     await sb.rpc('msg_push_unsubscribe',{p_endpoint:sub.endpoint}); try{ await sub.unsubscribe(); }catch(e){} }
 
   /* ---------- reactions, reply, and the little per-message menu (Team App style) ---------- */
@@ -641,9 +642,9 @@ window.mountMessenger=async function(root, opts){
   $('alertsBtn').onclick=async()=>{
     const [{data:p},{data:devs},st]=await Promise.all([sb.from('msg_prefs').select('*').maybeSingle(), sb.from('msg_push_subs').select('endpoint,device,created_at').order('created_at'), pushState()]);
     const d=p||{email_on:true,sms_on:false,sms_phone:'',alert_team_chat:false,email_always:false}, n=(devs||[]).length;
-    const pushRow=st==='unsupported'?`<p class="text-xs text-gray-500 mb-2">App notifications aren't available in this browser${n?` (you have them on ${n} other device${n>1?'s':''})`:''}.</p>`
+    const pushRow=st==='unsupported'?`<p class="text-xs text-gray-500 mb-2">App notifications aren't available ${window.IN_IOS?'right now':'in this browser'}${n?` (you have them on ${n} other device${n>1?'s':''})`:''}.</p>`
       :st==='install'?`<div class="tm-opt" style="cursor:default"><span>📱</span><span><b>App notifications on this iPhone</b><br><span class="text-xs text-gray-500">First add the app to your Home Screen (Share → Add to Home Screen), then open it from there and come back here.</span></span></div>`
-      :st==='blocked'?`<div class="tm-opt" style="cursor:default"><span>🔕</span><span><b>App notifications are blocked</b><br><span class="text-xs text-gray-500">Your browser is blocking notifications for this site — allow them in its site settings, then come back here.</span></span></div>`
+      :st==='blocked'?`<div class="tm-opt" style="cursor:default"><span>🔕</span><span><b>App notifications are blocked</b><br><span class="text-xs text-gray-500">${window.IN_IOS?'Turn them on in iPhone Settings, Notifications, then come back here.':'Your browser is blocking notifications for this site — allow them in its site settings, then come back here.'}</span></span></div>`
       :`<label class="tm-opt"><input type="checkbox" data-g="push" ${st==='on'?'checked':''} class="mt-1"><span><b>Notify this device</b> (${esc(deviceName())})<br><span class="text-xs text-gray-500">A notification pops up on this ${/iPhone|Android/.test(deviceName())?'phone':'computer'} when your team posts.${n?` On for ${n} device${n>1?'s':''} so far.`:''}</span></span></label>`;
     openModal(`<h2 class="font-bold text-lg mb-1">My message alerts</h2>
       <p class="text-xs text-gray-500 mb-3">Get a heads-up when your team posts something new. You get one alert per chat, then no more for that chat until you've opened it — so a busy chat won't flood you. Use the 🔔 on any chat to mute just that one.</p>

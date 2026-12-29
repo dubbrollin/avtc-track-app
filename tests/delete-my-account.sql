@@ -102,7 +102,7 @@ create function pg_temp.req() returns uuid language sql as $$ select (j->>'reque
 select pg_temp.fails($q$select * from finish_account_deletion(pg_temp.req(), 'pat@t.test')$q$, 'finishing without looking at the list is refused');
 create temp table shown as select * from finish_account_deletion(pg_temp.req());
 select pg_temp.ok((select items from shown where step like 'Athlete registrations deleted%' limit 1) = 1, 'the preview counts the registration');
-select pg_temp.ok((select items from shown where step = 'Results kept without the name' limit 1) = 2, 'and both results, linked or not');
+select pg_temp.ok((select max(items) from shown where step = 'Results kept without the name') = 2, 'and both results, linked or not');
 select pg_temp.ok(exists (select 1 from auth.users where email = 'pat@t.test') and (select count(*) from public.results where athlete_name = 'Kid One') = 2, 'the preview changes nothing');
 select pg_temp.fails($q$select * from finish_account_deletion(pg_temp.req(), 'coach@t.test')$q$, 'the wrong email is refused');
 

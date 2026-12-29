@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css?v=b4">
-<script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b6"></script>
+<script src="ios.js?v=1"></script><script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b7"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="config.js"></script>
@@ -72,7 +72,7 @@
 .tatab{padding:.55rem 1rem;font-size:.9rem;cursor:pointer;background:#fff;border:0;font-weight:600}.tatab.active{background:var(--brand);color:#fff}
 .sptab{padding:.4rem .9rem;font-size:.85rem;cursor:pointer;background:#fff;font-weight:600}.sptab.active{background:var(--brand);color:#fff}
 </style>
-<link rel="stylesheet" href="tw.css?v=d35322fe">
+<link rel="stylesheet" href="tw.css?v=bdcb78fb">
 </head>
 <body class="text-gray-900"><header class="topnav"><div class="topnav-inner">
   <a class="brand" href="home.html">VYC <b>Track &amp; Field</b></a>
@@ -108,6 +108,7 @@
       <p class="text-sm text-gray-700">You're signed in as <b id="ncEmail"></b>, but we don't have your coach details yet. Answer a few quick questions (name, team, division) and your team admin or a site admin can approve you.</p>
       <a href="index.html?role=coach" class="btn bg-blue-600 text-white mt-3 inline-block">Finish registration</a>
       <button type="button" class="signout-btn btn bg-gray-200 mt-3 ml-2">Sign out</button>
+      <p class="mt-3"><a class="underline text-gray-500 text-xs" href="delete-account.html">Delete my account</a></p>
     </div>
     <div class="card max-w-lg mx-auto" id="pendingBox" style="display:none">
       <h2 class="font-bold text-lg mb-1">Thanks — you're on the list</h2>
@@ -115,12 +116,14 @@
       <p id="pendingInfo" class="text-sm text-gray-600 mt-2"></p>
       <div id="pendingBg"></div>
       <button type="button" class="signout-btn btn bg-gray-200 mt-3">Sign out</button>
+      <p class="mt-3"><a class="underline text-gray-500 text-xs" href="delete-account.html">Delete my account</a></p>
     </div>
     <div class="card max-w-lg mx-auto" id="timerBox" style="display:none">
       <h2 class="font-bold text-lg mb-1">You're a timer</h2>
       <p class="text-sm text-gray-700">Timers download meet entries and upload meet results — that's all this account can do. Go to Meet Admin and pick the meet.</p>
       <a href="meets-admin.html" class="btn bg-purple-600 text-white mt-3 inline-block">Upload results →</a>
       <button type="button" class="signout-btn btn bg-gray-200 mt-3 ml-2">Sign out</button>
+      <p class="mt-3"><a class="underline text-gray-500 text-xs" href="delete-account.html">Delete my account</a></p>
     </div>
     <!-- Valley United Striders coaches (approved by a Valley United admin): the accepted rosters with contact + medical details -->
     <div id="vusCoachBox" style="display:none">
@@ -174,7 +177,7 @@
             <button id="miSave" class="btn bg-green-600 text-white">Save</button>
             <span id="miMsg" class="text-xs"></span>
           </div>
-          <p class="text-xs text-gray-500 mt-1">To change your email or team, ask your team admin or a site admin.</p>
+          <p class="text-xs text-gray-500 mt-1">To change your email or team, ask your team admin or a site admin. <a class="underline" href="delete-account.html">Delete my account</a></p>
         </div>
       </div>
 

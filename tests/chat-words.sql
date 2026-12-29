@@ -42,5 +42,6 @@ select pg_temp.fails($q$select msg_poll_create('10000000-0000-0000-0000-00000000
 select msg_poll_create('10000000-0000-0000-0000-000000000001', 'Snack?', '["Oranges","Apples"]');
 select pg_temp.ok((select count(*) from msg_messages) = 2, 'only the clean message and the clean poll were posted');
 reset role;
+select pg_temp.fails($q$insert into public.team_photos(team_code, path, caption, uploaded_by) values ('TST','x.jpg','holy shit','00000000-0000-0000-0000-00000000000a')$q$, 'a photo caption is refused');
 rollback;
 \echo ALL PASSED
