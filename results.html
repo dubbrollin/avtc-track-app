@@ -125,7 +125,9 @@ const $=id=>document.getElementById(id);
 const CFG=window.APP_CONFIG;
 $('club').textContent=CFG.CLUB_NAME;
 let sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { lock: (name, acquireTimeout, fn) => fn() } }); // avoid cross-tab navigator.locks deadlock when multiple app pages are open at once
-let allResults=[], seasonBest=[], meets=[], mode='season';
+let allResults=[], seasonBest=[], meets=[], mode='season', resultsLoaded=false, resultsFailed=false;
+// What the list says when there is nothing to show: still loading, could not load, or simply no results yet.
+function emptyNote(){ $('hint').textContent=''; $('list').innerHTML=`<p class="text-gray-500">${!resultsLoaded?'Loading…':resultsFailed?'The results could not be loaded. Check your connection, then refresh this page.':'No results yet. They show here once a meet\'s results are posted.'}</p>`; }
 let lastGroups=[];
 let myIds=new Set(), myNames=[]; // the signed-in parent's own athletes (highlighted in results; "only my athletes" on a meet's page)
 DIVISIONS.forEach(d=>{ $('div').add(new Option(d.name,d.name)); $('mvDiv').add(new Option(d.name,d.name)); });
@@ -188,7 +190,7 @@ function buildYearPicker(){
   $('yearPick').innerHTML=years.length?`<span class="font-semibold text-gray-700">Season:</span>`+years.map((y,i)=>`<label class="flex items-center gap-1 bg-white border rounded-full px-3 py-1 cursor-pointer"><input type="checkbox" value="${y}" ${i===0?'checked':''}> ${y}</label>`).join(''):'';
   document.querySelectorAll('#yearPick input').forEach(cb=>cb.onchange=render);
 }
-async function pageAll(mk){ const all=[]; for(let f=0;;f+=1000){ const {data,error}=await mk().range(f,f+999); if(error){ console.error(error); break; } all.push(...(data||[])); if(!data||data.length<1000) break; } return all; }
+async function pageAll(mk,onFail){ const all=[]; for(let f=0;;f+=1000){ const {data,error}=await mk().range(f,f+999); if(error){ console.error(error); if(onFail) onFail(); break; } all.push(...(data||[])); if(!data||data.length<1000) break; } return all; }
 let stds=[], recs=[];
 async function loadRefs(){
   if(window.leagueReady) await window.leagueReady;
@@ -200,14 +202,16 @@ async function loadRefs(){
 }
 const withMeet=rows=>attachConference(rows.map(r=>({...r,meet_name:r.meets?.name,meet_date:r.meets?.meet_date,season_year:meetYear(r.meet_id)})),{}); // every result row carries its team_code
 async function loadAll(){
+  const failed=()=>{ resultsFailed=true; };
   // The server returns at most 1,000 rows per request and a league season has thousands of results, so page through everything.
   const [rr,sb2]=await Promise.all([
-    pageAll(()=>sb.from('results').select(RES_COLS+', meets(name,meet_date)').order('id')),
-    pageAll(()=>sb.from('season_best').select('*').order('id')),
+    pageAll(()=>sb.from('results').select(RES_COLS+', meets(name,meet_date)').order('id'),failed),
+    pageAll(()=>sb.from('season_best').select('*').order('id'),failed),
     loadRefs()
   ]);
   allResults=withMeet(rr);
   seasonBest=attachConference(sb2,{});
+  resultsLoaded=true;
 }
 // Live tab: only re-reads the current season's meets (cheap), so new uploads turn a box live.
 async function refreshSummary(){
@@ -235,7 +239,7 @@ function populateEventFilter(){
 function render(){
   if(mode==='live'){ renderLiveList(); return; }
   if(mode==='meet'){ renderMeetList(); return; }
-  if(!allResults.length&&!seasonBest.length){ $('hint').textContent=''; $('list').innerHTML='<p class="text-gray-500">Loading…</p>'; return; }
+  if(!allResults.length&&!seasonBest.length&&(!resultsLoaded||mode!=='records')) return emptyNote();
   populateEventFilter();
   const d=$('div').value, g=$('gen').value, ev=$('evt').value, q=$('q').value.toLowerCase(), conf=$('conf').value;
   let rs=baseRows().filter(r=>(!d||r.division===d)&&(!g||r.gender===g)&&(!ev||r.event_name===ev)&&(!q||(r.athlete_name+' '+(r.relay_runners||'')).toLowerCase().includes(q)));
@@ -374,7 +378,7 @@ function meetCard(m,{live=false}={}){
 }
 function renderLiveList(){
   lastGroups=[];
-  if(!allResults.length&&!seasonBest.length){ $('hint').textContent=''; $('list').innerHTML='<p class="text-gray-500">Loading…</p>'; return; }
+  if(!allResults.length&&!seasonBest.length&&(!resultsLoaded||resultsFailed)) return emptyNote();
   const today=localDay(), cur=curSeason(), live=liveMeets(), liveIds=new Set(live.map(m=>m.id));
   const season=meets.filter(m=>m.season_year===cur&&!liveIds.has(m.id));
   const upcoming=season.filter(m=>dayOf(m)>today).sort((a,b)=>dayOf(a).localeCompare(dayOf(b)));
@@ -388,7 +392,7 @@ function renderLiveList(){
 }
 function renderMeetList(){
   lastGroups=[];
-  if(!allResults.length){ $('hint').textContent=''; $('list').innerHTML='<p class="text-gray-500">Loading…</p>'; return; }
+  if(!allResults.length) return emptyNote();
   const ys=[...selYears()].sort((a,b)=>b-a);
   $('hint').textContent='Tap a meet to open its results.';
   const html=ys.map(y=>{ const list=meets.filter(m=>m.season_year===y&&allResults.some(r=>r.meet_id===m.id)).sort((a,b)=>dayOf(b).localeCompare(dayOf(a)));
@@ -520,7 +524,7 @@ $('mvPdf').onclick=async()=>{
 $('pdfBtn').onclick=async()=>{
   if(!lastGroups.length) return (await uiAlert('Nothing to put in a PDF yet — change the filters first.'));
   const title = mode==='records' ? 'All-Time Records' : 'Season Rankings';
-  const bits=[ $('div').value, $('gen').value?($('gen').value==='Boy'?'Boys':'Girls'):'', $('evt').value, $('conf').value?$('conf').value+'ern League':'' ].filter(Boolean);
+  const bits=[ $('div').value, $('gen').value?($('gen').value==='Boy'?'Boys':'Girls'):'', $('evt').value, $('conf').value?$('conf').selectedOptions[0].text:'' ].filter(Boolean);
   const bytes=await window.resultsPdf(lastGroups,{title, subtitle:bits.length?bits.join('  |  '):'All divisions, boys & girls'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
   a.download=title.replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.pdf'; a.click();

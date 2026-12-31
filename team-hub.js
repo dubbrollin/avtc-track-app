@@ -43,6 +43,7 @@ const CSS=`<style id="thStyle">
 .th-modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9998;padding:1rem}.th-modal>div{background:#fff;border-radius:12px;padding:16px;max-width:36rem;width:100%;max-height:92vh;overflow:auto}
 </style>`;
 function css(){ if(!document.getElementById('thStyle')) document.head.insertAdjacentHTML('beforeend',CSS); }
+const confName=c=>{ const n=/^(East|West|North|South)$/.test(c)?c+'ern':String(c); return /\bconference$/i.test(n)?n:n+' Conference'; }; // East -> Eastern Conference; any other name stays as the club typed it
 function toast(m,bad){ let t=document.getElementById('thToast'); if(!t){ t=document.createElement('div'); t.id='thToast'; t.style.cssText='position:fixed;bottom:16px;left:50%;transform:translateX(-50%);color:#fff;padding:.6rem 1rem;border-radius:.5rem;font-size:.9rem;z-index:10000;display:none;max-width:90vw'; document.body.appendChild(t); }
   t.textContent=m; t.style.background=bad?'#991b1b':'#111827'; t.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display='none',bad?6000:2500); }
 function modal(html){ closeModal(); const m=document.createElement('div'); m.className='th-modal th'; m.id='thModal'; m.innerHTML='<div>'+html+'</div>'; document.body.appendChild(m); m.addEventListener('mousedown',e=>{ if(e.target===m) closeModal(); }); return m.firstElementChild; }
@@ -457,8 +458,8 @@ TeamHub.mountVolunteers=async function(el, ctx){
 const PAGE_CSS=`<style id="thPageStyle">
 .thp .hero{position:relative;overflow:hidden;padding:0;background:#fff;border:1px solid var(--line,#e1e7ef);border-radius:12px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .thp .hero .banner{height:150px;background:var(--navy,#001C3B) center/cover no-repeat;background-image:repeating-linear-gradient(100deg,rgba(255,255,255,.07) 0 2px,transparent 2px 46px)}
-.thp .hero .body{padding:0 16px 14px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;margin-top:-44px}
-.thp .hero .logo{width:92px;height:92px;border-radius:50%;background:#fff;border:4px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.2);object-fit:cover;flex:none;display:grid;place-items:center;font-family:var(--head);font-weight:700;font-size:1.5rem;color:var(--navy);overflow:hidden}
+.thp .hero .body{padding:0 16px 14px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;padding-top:10px}
+.thp .hero .logo{margin-top:-54px;position:relative;width:92px;height:92px;border-radius:50%;background:#fff;border:4px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.2);object-fit:cover;flex:none;display:grid;place-items:center;font-family:var(--head);font-weight:700;font-size:1.5rem;color:var(--navy);overflow:hidden}
 .thp .hero .logo img{width:100%;height:100%;object-fit:cover}
 .thp .hero h1{font-size:1.6rem;line-height:1.1;margin-top:6px;font-family:var(--head);font-weight:700;text-transform:uppercase;color:var(--navy);letter-spacing:.03em}
 .thp .hero .btns{display:flex;flex-wrap:wrap;gap:8px}.thp .hero .btns a,.thp .hero .btns button{padding:.55rem .9rem;border-radius:.5rem;font-weight:600;text-decoration:none;border:1px solid transparent;cursor:pointer;font-size:.9rem}
@@ -493,7 +494,7 @@ TeamHub.mountTeamPage=async function(root, ctx){
   const sw=(ctx.teams||[]).length>1?`<div class="sw">${ctx.teams.map(c=>`<button data-sw="${esc(c)}" class="${c===team?'on':''}">${esc(TEAM(c))}</button>`).join('')}</div>`:'';
   root.innerHTML=`${sw}${mgr&&!extras?`<div class="note warn" style="margin-bottom:10px"><span class="pill warn">Paid team extra</span> The team page isn't switched on for ${esc(t.name)}, so coaches and parents don't see it. You see it so you can set it up. The league site admin switches it on (Site Admin → Paid Extras).</div>`:''}${`<div class="hero"><div class="banner" ${page.banner_path?`style="background-image:url('${esc(publicUrl(sb,page.banner_path))}')"`:''}></div>
     <div class="body"><div class="logo">${page.logo_path?`<img src="${esc(publicUrl(sb,page.logo_path))}" alt="">`:esc(team)}</div>
-      <div style="flex:1;min-width:14rem"><div class="text-xs text-gray-500">${t.conference?esc(t.conference)+'ern Conference · ':''}Valley Youth Conference${roleWord?` · <b>your team</b> (${roleWord})`:''}</div><h1>${esc(t.name)}</h1><p class="text-gray-700">${esc(page.tagline||'')}</p></div>
+      <div style="flex:1;min-width:14rem"><div class="text-xs text-gray-500">${t.conference?esc(confName(t.conference))+' · ':''}Valley Youth Conference${roleWord?` · <b>your team</b> (${roleWord})`:''}</div><h1>${esc(t.name)}</h1><p class="text-gray-700">${esc(page.tagline||'')}</p></div>
       <div class="btns">${ctx.showRegister!==false&&!mgr?`<a href="index.html?team=${encodeURIComponent(team)}" style="background:var(--act);color:#fff">Register with this team</a>`:''}${mgr?'<button type="button" data-th="edit" style="background:#eef1f5">Edit team page</button>':''}</div></div></div>`}
     ${ctx.showWhoami&&me?`<p class="text-xs text-gray-500 mb-2">Signed in as ${esc(me)}${roleWord?'':' · not on this team'} · <button type="button" class="underline" data-th="signout">Sign out</button></p>`:''}
     <div class="tabs"><button class="tab" data-tab="home">Home</button><button class="tab ${extras||mgr?'':'hidden'}" data-tab="photos">Photos</button><button class="tab ${(extras||mgr)&&(mgr||page.store_open)?'':'hidden'}" data-tab="store">Store</button><button class="tab" data-tab="volunteers">Volunteers</button></div>
