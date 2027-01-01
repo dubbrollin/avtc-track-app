@@ -10,6 +10,6 @@ Each task: failing test, code, all tests, commit.
 - [x] 3. VYC `callboard.html`, help text, service worker
 - [x] 4. My Track Manager: same, `db/28-call-board-by-event.sql`, club's own rules
 - [x] 5. League Hub: migration `20261231000110_call_board_by_event.sql`, page, route, EN/ES
-- [ ] 6. Browser check, back up each database, database change, push, pages, live check
+- [x] 6. Browser check, back up each database, database change, push, pages, live check
 
 **Review focus (each has a test):** over 200 calls keep the early times; combined race shares one box, and a race split later shows both; a call for an event missing from the meet's list still shows; no event list at all; another division's athlete is not told "you are in this event"; text from the database is escaped.
