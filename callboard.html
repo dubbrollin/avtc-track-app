@@ -9,21 +9,36 @@
 <link rel="stylesheet" href="theme.css?v=b4">
 <script src="ios.js?v=1"></script><script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b8"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script><script src="shared.js?v=7ef6c02a"></script><script src="staging.js?v=5"></script><script src="callboard.js?v=1"></script>
+<script src="config.js"></script><script src="shared.js?v=7ef6c02a"></script><script src="staging.js?v=5"></script><script src="callboard.js?v=2"></script>
 <style>
   .btn{padding:.6rem 1rem;border-radius:.5rem;font-weight:600}
-  .card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-  .sec{font-size:1.05rem;font-weight:800;margin:16px 2px 8px}
-  .ev{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px;margin-bottom:8px;scroll-margin-top:80px}
-  .ev.yours{border:2px solid #1d4ed8;background:#eff6ff}
-  .ev.recent{border:2px solid #dc2626;background:#fef2f2}
-  .ev.yours.recent{border:3px solid #1d4ed8;background:#dbeafe}
-  .cl{display:flex;justify-content:space-between;gap:10px;padding:5px 2px;border-top:1px solid #e5e7eb;color:#64748b;font-size:.95rem}
-  .cl b{font-weight:500;font-variant-numeric:tabular-nums}
-  .cl.on{color:#14532d;font-weight:700}
-  .cl.on b{font-weight:800}
-  .nowrow{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-top:1px solid #fecaca;color:#111827;text-decoration:none}
-  .nowrow>b,.cl b{white-space:nowrap}
+  .card{background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  /* running events on one side, field events on the other; short rows, so a whole meet takes little scrolling */
+  #calls{display:grid;gap:8px;align-items:start}
+  #calls.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .side{min-width:0;background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:0 5px 6px}
+  .sec{font-size:1rem;font-weight:800;padding:6px 2px 2px}
+  .race{padding-top:5px;break-inside:avoid}
+  #calls:not(.two) .cols{column-count:2;column-gap:10px}
+  .race h3{font-family:'Barlow Semi Condensed',Inter,sans-serif;font-size:.95rem;font-weight:700;line-height:1.2;color:#1e3a8a;background:#fff;padding:1px 2px;border-bottom:1px solid #cbd5e1}
+  .ev{padding:2px 2px 3px;border-bottom:1px solid #e5e7eb;scroll-margin-top:86px;font-size:.8125rem;line-height:1.2}
+  .ev.yours{background:#dbeafe;outline:2px solid #1d4ed8;outline-offset:-1px;border-radius:5px}
+  .ev.recent{background:#fee2e2;outline:2px solid #dc2626;outline-offset:-1px;border-radius:5px}
+  .ev.yours.recent{background:#dbeafe;outline:3px solid #1d4ed8}
+  .who{font-weight:600}
+  .no{color:#475569;font-variant-numeric:tabular-nums}
+  .cls{display:flex;flex-wrap:wrap;gap:2px;margin-top:1px;line-height:1.15;font-family:'Barlow Semi Condensed',Inter,sans-serif;font-size:.8125rem;font-weight:600}
+  .cl{flex:1 1 29%;text-align:center;white-space:nowrap;border:1px solid #cbd5e1;border-radius:4px;color:#475569;background:#fff}
+  .cl.on{background:#166534;border-color:#166534;color:#fff}
+  .cl b{font-weight:700;margin-left:3px}
+  .note{font-size:.8125rem;margin-top:2px}
+  .yours .note{font-weight:700;color:#1e3a8a}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .nowrow{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:36px;padding:3px 2px;border-top:1px solid #fecaca;color:#111827;text-decoration:none;font-size:.9rem;line-height:1.25}
+  .nowrow>b{white-space:nowrap}
+  @media (max-width:699px){ #calls.two .race h3{position:sticky;top:56px;z-index:1} }   /* the race's name stays in view while its events scroll */
+  @media (min-width:700px){ #calls.two{grid-template-columns:minmax(0,2fr) minmax(0,1fr)} .cols{column-gap:12px} .run .cols{column-count:2} .ev,.cls,.note{font-size:.875rem} }
+  @media (min-width:1000px){ #calls.two{grid-template-columns:minmax(0,3fr) minmax(0,1fr)} .run .cols,#calls:not(.two) .cols{column-count:3} }
   .lvl{display:inline-block;font-size:12px;font-weight:800;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:#1e3a8a;color:#fff}
 </style>
 <link rel="stylesheet" href="tw.css?v=bdcb78fb">
@@ -39,20 +54,21 @@
     <a href="results.html">Results</a>
   </nav>
 </div></header>
-<div class="max-w-2xl mx-auto p-3">
-  <div id="login" class="card">
+<div class="max-w-6xl mx-auto p-2">
+  <div id="login" class="card max-w-2xl mx-auto">
     <h1 class="text-xl font-bold">Call Board</h1>
     <p class="text-sm text-gray-600 mb-2">Event calls at your athlete's meet. Sign in with the email you registered your athlete with.</p>
     <div id="loginWidget"></div>
   </div>
   <div id="app" class="hidden">
-    <div id="pick" class="card hidden"><h1 class="text-xl font-bold mb-1">Call Board</h1><p class="text-sm text-gray-600 mb-2">Your meets.</p><div id="meetList" class="space-y-2"></div></div>
+    <div id="pick" class="card max-w-2xl mx-auto hidden"><h1 class="text-xl font-bold mb-1">Call Board</h1><p class="text-sm text-gray-600 mb-2">Your meets.</p><div id="meetList" class="space-y-2"></div></div>
     <div id="board" class="hidden">
       <div class="card">
-        <div class="text-xs text-gray-500"><a class="underline" href="callboard.html?all=1">All my meets</a></div>
-        <h1 class="text-xl font-bold" id="meetTitle"></h1>
+        <div class="text-xs text-gray-500 float-right"><a class="underline" href="callboard.html?all=1">All my meets</a></div>
+        <h1 class="text-lg font-bold" id="meetTitle"></h1>
         <div class="text-sm text-gray-600" id="meetSub"></div>
-        <div class="text-xs mt-1" id="status" role="status"></div>
+        <div class="text-xs" id="status" role="status"></div>
+        <div class="text-xs text-gray-700"><span class="cl on" style="padding:0 5px">green</span> = called, with the time. The 3rd call is the final call.</div>
       </div>
       <div id="paused" class="hidden card border-2 border-amber-500 bg-amber-50 font-semibold"></div>
       <div id="now" aria-live="polite"></div>
@@ -82,22 +98,27 @@ async function showList(meets){
 }
 
 // ---------- the board ----------
-const LINES=[[1,'1st call'],[2,'2nd call'],[3,'3rd call (final)']], RECENT=10*60000;
+const LINES=[[1,'1st'],[2,'2nd'],[3,'3rd']], RECENT=10*60000;
 let lastSig=null, updatedAt=null, loading=false, info=null, infoAt=0;   // info: the meet's event list, asked for about once a minute
 const fresh=at=>!!at&&Date.now()-new Date(at).getTime()<RECENT;
 const boxId=x=>'ev-'+String(x.id).replace(/[^\w-]/g,'_');
-const heading=x=>(x.ev?'Event '+x.ev+' · ':'')+x.title;
+const heading=x=>(x.ev?x.ev+' · ':'')+x.title, short=at=>time(at).replace(/\s?[AP]M$/i,'');   // a row is narrow: 9:05, no AM/PM
 function boxHtml(x){
-  const yours=x.yours.length>0, line=(name,at)=>`<div class="cl${at?' on':''}"><span>${esc(name)}</span><b>${at?'✓ '+esc(time(at)):'not yet'}</b></div>`;
-  const note=yours?`<div class="font-bold text-blue-800 mt-1">${esc(list(x.yours))} ${x.yours.length>1?'are':'is'} in this event.${x.last?' Report to the staging area.':''}</div>`
-    :x.last&&x.age.length?`<div class="text-sm text-gray-700 mt-1">${esc(list(x.age))}'s age group.</div>`:'';
-  return `<div class="ev${yours?' yours':''}${fresh(x.last)?' recent':''}" id="${esc(boxId(x))}"><div class="text-lg font-extrabold mb-1">${esc(heading(x))}</div>${
-    LINES.map(([l,name])=>line(name,x.calls[l])).join('')}${x.extra.map(e=>line(e.label,e.at)).join('')}${note}</div>`;
+  const yours=x.yours.length>0, cell=(name,at)=>`<span class="cl${at?' on':''}">${esc(name)}<i class="sr"> call: ${at?'':'not yet'}</i>${at?`<b>${esc(short(at))}</b>`:''}</span>`;
+  const note=yours?`<div class="note">${esc(list(x.yours))} ${x.yours.length>1?'are':'is'} in this event.${x.last?' Report to the staging area.':''}</div>`
+    :x.last&&x.age.length?`<div class="note">${esc(list(x.age))}'s age group.</div>`:'';
+  return `<div class="ev${yours?' yours':''}${fresh(x.last)?' recent':''}" id="${esc(boxId(x))}"><div class="who">${x.ev?`<span class="no">${esc(x.ev)}</span> `:''}${esc(x.who||x.name)}</div><div class="cls">${
+    LINES.map(([l,name])=>cell(name,x.calls[l])).join('')}${x.extra.map(e=>cell(e.label,e.at)).join('')}</div>${note}</div>`;
+}
+// One side of the board. Events that follow each other in the same race share one heading, so the race is named once.
+function sideHtml(name,kind,boxes){
+  const races=[]; boxes.forEach(x=>{ const last=races[races.length-1]; if(last&&last[0].name===x.name) last.push(x); else races.push([x]); });
+  return races.length?`<section class="side ${kind}"><h2 class="sec">${name}</h2><div class="cols">${races.map(g=>`<div class="race"><h3>${esc(g[0].name)}</h3>${g.map(boxHtml).join('')}</div>`).join('')}</div></section>`:'';
 }
 // The calls of the last 10 minutes, newest first; each goes to its event.
 function nowHtml(boxes){
   const rows=boxes.flatMap(x=>[...LINES.map(([l,name])=>({x,name,at:x.calls[l]})),...x.extra.map(e=>({x,name:e.label,at:e.at}))]).filter(r=>fresh(r.at)).sort((a,b)=>new Date(b.at)-new Date(a.at));
-  return rows.length?`<div class="card border-2 border-red-600"><div class="font-extrabold text-red-700 mb-1">Called now</div>${rows.map(r=>`<a class="nowrow" href="#${esc(boxId(r.x))}"><span><b>${esc(r.name)}</b> · ${esc(heading(r.x))}</span><b class="tabular-nums">${esc(time(r.at))}</b></a>`).join('')}</div>`:'';
+  return rows.length?`<div class="card border-2 border-red-600"><div class="font-extrabold text-red-700">Called now</div>${rows.map(r=>`<a class="nowrow" href="#${esc(boxId(r.x))}"><span><b>${esc(r.name)}</b> · ${esc(heading(r.x))}</span><b class="tabular-nums">${esc(time(r.at))}</b></a>`).join('')}</div>`:'';
 }
 // Redraw without moving what the reader is looking at.
 function keepPlace(draw){
@@ -111,12 +132,11 @@ function paint(b){
   $('paused').classList.toggle('hidden',!b.paused_at); if(b.paused_at) $('paused').textContent='The meet is paused since '+time(b.paused_at)+'.';
   const sig=JSON.stringify([b.calls,info])+'|'+Math.floor(Date.now()/60000); if(sig===lastSig) return; lastSig=sig;
   const r=CALLBOARD.build({events:info.events,schedule:info.schedule,calls:b.calls},STAGE);
-  const part=(name,boxes)=>boxes.length?`<h2 class="sec">${name}</h2>${boxes.map(boxHtml).join('')}`:'';
-  const html=part('Track events',r.track)+part('Field events',r.field)||'<div class="card text-sm text-gray-600">No events on this meet yet.</div>';
-  keepPlace(()=>{ $('now').innerHTML=nowHtml([...r.track,...r.field]); $('calls').innerHTML=html; });
+  const html=sideHtml('Running events','run',r.track)+sideHtml('Field events','field',r.field)||'<div class="card text-sm text-gray-600">No events on this meet yet.</div>';
+  keepPlace(()=>{ $('now').innerHTML=nowHtml([...r.track,...r.field]); $('calls').className=r.track.length&&r.field.length?'two':''; $('calls').innerHTML=html; });
 }
 function paintStatus(bad){
-  $('status').className='text-xs mt-1 '+(bad?'text-red-700 font-bold':'text-gray-500');
+  $('status').className='text-xs '+(bad?'text-red-700 font-bold':'text-gray-500');
   $('status').textContent=bad?'No connection. '+(updatedAt?'This list is from '+time(updatedAt)+'. ':'')+'Listen for the announcer.'
     :'Updates by itself · last checked '+new Date(updatedAt).toLocaleTimeString('en-US',{timeZone:TZ,hour:'numeric',minute:'2-digit',second:'2-digit'});
 }

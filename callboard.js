@@ -7,7 +7,7 @@ const isField=name=>/jump|vault|shot|put\b|throw|javelin|discus|hammer/i.test(na
 const uniq=a=>[...new Set(a)];
 
 // b: {events:[the meet's own events], schedule:[Call Room rows not linked to an event], calls:[newest first or any order]}
-// S: window.STAGE. Returns {track:[box], field:[box]}; box = {id, ev, title, calls:{1:time,2:time,3:time}, extra:[{label,at}], yours, age, last}
+// S: window.STAGE. Returns {track:[box], field:[box]}; box = {id, ev, who, name, title, calls:{1:time,2:time,3:time}, extra:[{label,at}], yours, age, last}
 function build(b,S){
   const calls=[...(b.calls||[])].sort((x,y)=>new Date(y.at)-new Date(x.at));                  // newest first
   const keysOf=c=>c.event_code&&c.groups?c.groups.map(g=>key(c.event_code,g.division,g.gender,c.is_relay)):c.schedule_id?['sched|'+c.schedule_id]:[];
@@ -36,7 +36,7 @@ function build(b,S){
 
   // 3. the calls, latest time for each
   const out=new Map(boxes.map(x=>{ const mine=x.units.map(u=>own.get(u.k)).filter(Boolean), yours=uniq(mine.flatMap(e=>e.yours||[]));
-    return [x,{id:x.units[0].k, ev:x.units.map(u=>u.ev).filter(n=>n!=='').join(' + '), title:[x.units.map(u=>u.who).filter(Boolean).join(' + '),x.units[0].name].filter(Boolean).join(' '),
+    return [x,{id:x.units[0].k, ev:x.units.map(u=>u.ev).filter(n=>n!=='').join(' + '), who:x.units.map(u=>u.who).filter(Boolean).join(' + '), name:x.units[0].name, title:[x.units.map(u=>u.who).filter(Boolean).join(' + '),x.units[0].name].filter(Boolean).join(' '),
       calls:{}, extra:[], yours, age:uniq(mine.flatMap(e=>e.age_group||[])).filter(n=>!yours.includes(n)), last:null}]; }));
   calls.forEach(c=>{ const ks=keysOf(c), l=levelOf(c);
     uniq((ks.length?ks:['call|'+c.title]).map(k=>boxOf.get(k)).filter(Boolean)).forEach(x=>{ const o=out.get(x); o.last=o.last||c.at;

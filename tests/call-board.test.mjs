@@ -43,21 +43,28 @@ test('meet day goes straight to that board',async()=>{
   const p=await open('',()=>ok([meet('a',{ meet_date:today }),meet('b'),meet('p',{ meet_date:today, is_practice:true })])); assert.deepEqual(p.gone,['callboard.html?meet=a']);
 });
 test('no meets says why',async()=>{ const p=await open('',()=>ok([])); assert.match(p.el('meetList').innerHTML,/No meets for your athletes/); });
-// one event's box, by its title
-const box=(h,title)=>h.split('<div class="ev').find(x=>x.includes(title));
-test('every event is listed in running order, called or not, track apart from field',async()=>{
+// one event's row, by its title
+const ROW={ 'Girls 100m Dash':'100_Gremlin_Girl', 'Girls 200m Dash':'200_Gremlin_Girl', 'Boys Long Jump':'LJ_Gremlin_Boy' };
+const box=(h,title)=>h.split('<div class="ev').find(x=>x.includes(`id="ev-${ROW[title]}`));
+test('running events on one side, field events on the other, in running order under each race',async()=>{
   const p=await open('?meet=a',()=>ok(board())), h=p.el('calls').innerHTML;
   assert.deepEqual(p.calls.map(c=>c[0]).sort(),['call_board','call_board_events']); assert.ok(p.calls.every(c=>c[1].p_meet==='a'));
-  const at=x=>h.indexOf(x); assert.ok(at('Track events')<at('Girls 100m Dash')&&at('Girls 100m Dash')<at('Girls 200m Dash')&&at('Girls 200m Dash')<at('Field events')&&at('Field events')<at('Boys Long Jump'));
+  const [run,field]=h.split('<section').slice(1), at=x=>run.indexOf(x);
+  assert.match(run,/Running events/); assert.ok(at('100m Dash</h3>')<at(ROW['Girls 100m Dash'])&&at(ROW['Girls 100m Dash'])<at('200m Dash</h3>')&&at('200m Dash</h3>')<at(ROW['Girls 200m Dash'])); assert.doesNotMatch(run,/Long Jump/);
+  assert.match(field,/Field events/); assert.match(field,/Long Jump<\/h3>/); assert.match(box(field,'Boys Long Jump'),/Gremlin Boys/);
   assert.equal(p.el('meetTitle').textContent,'League <b>3</b>'); assert.match(p.el('meetSub').textContent,/your athletes: Maya and Jo/);
   assert.equal(p.el('paused').hidden,true); assert.deepEqual(p.timers.map(t=>t[1]),[5000]);
 });
-test('under each event: 1st, 2nd and 3rd call, with a time or "not yet"',async()=>{
+test('each race is named once, above its divisions',async()=>{
+  const two={ ...EVENTS, events:[...EVENTS.events,{ ...EVENTS.events[0], gender:'Boy', event_number:96, yours:[] }] };
+  const h=(await open('?meet=a',()=>ok(board()),()=>ok(two))).el('calls').innerHTML; assert.equal(h.split('100m Dash</h3>').length,2); assert.match(h,/id="ev-100_Gremlin_Boy/);
+});
+test('on one line under each event: 1st, 2nd and 3rd call, with the time once called',async()=>{
   const h=(await open('?meet=a',()=>ok(board()))).el('calls').innerHTML;
-  const lines=t=>[...box(h,t).matchAll(/<div class="cl[^"]*"><span>([^<]*)<\/span><b>([^<]*)<\/b>/g)].map(m=>[m[1],m[2]==='not yet'?'-':'time']);
-  assert.deepEqual(lines('Girls 100m Dash'),[['1st call','time'],['2nd call','-'],['3rd call (final)','-']]);
-  assert.deepEqual(lines('Girls 200m Dash'),[['1st call','-'],['2nd call','-'],['3rd call (final)','-']]);
-  assert.deepEqual(lines('Boys Long Jump'),[['1st call','-'],['2nd call','-'],['3rd call (final)','time']]);
+  const lines=t=>[...box(h,t).matchAll(/<span class="cl( on)?">(\w+)<i class="sr"> call: (not yet)?<\/i>(?:<b>(\d+:\d\d)<\/b>)?<\/span>/g)].map(m=>[m[2],m[1]&&m[4]&&!m[3]?'time':!m[1]&&!m[4]&&m[3]?'-':'mixed']);
+  assert.deepEqual(lines('Girls 100m Dash'),[['1st','time'],['2nd','-'],['3rd','-']]);
+  assert.deepEqual(lines('Girls 200m Dash'),[['1st','-'],['2nd','-'],['3rd','-']]);
+  assert.deepEqual(lines('Boys Long Jump'),[['1st','-'],['2nd','-'],['3rd','time']]);
 });
 test('own athlete in blue; told to report only once the event is called',async()=>{
   const h=(await open('?meet=a',()=>ok(board()))).el('calls').innerHTML;
@@ -77,7 +84,7 @@ test('words from the database are escaped',async()=>{
 });
 test('a paused meet says so; before any call every event shows "not yet"',async()=>{
   const p=await open('?meet=a',()=>ok(board({ paused_at:now(), calls:[] })));
-  assert.match(p.el('paused').textContent,/paused since/); assert.match(p.el('calls').innerHTML,/Girls 200m Dash/); assert.equal(p.el('now').innerHTML,'');
+  assert.match(p.el('paused').textContent,/paused since/); assert.match(p.el('calls').innerHTML,/200m Dash/); assert.equal(p.el('now').innerHTML,'');
 });
 test('the event list is asked for about once a minute, the calls every time',async()=>{
   const p=await open('?meet=a',()=>ok(board())); await p.timers[0][0](); await p.timers[0][0]();
@@ -85,7 +92,7 @@ test('the event list is asked for about once a minute, the calls every time',asy
 });
 test('the event list failing is no connection, and it is asked for again',async()=>{
   let off=true; const p=await open('?meet=a',()=>ok(board()),()=>off?{ data:null, error:{ message:'TypeError: Failed to fetch' } }:ok(EVENTS));
-  assert.match(p.el('status').textContent,/No connection/); off=false; await p.timers[0][0](); await tick(); assert.match(p.el('calls').innerHTML,/Girls 200m Dash/);
+  assert.match(p.el('status').textContent,/No connection/); off=false; await p.timers[0][0](); await tick(); assert.match(p.el('calls').innerHTML,/200m Dash/);
 });
 test('a meet that is not yours is refused',async()=>{
   const p=await open('?meet=z',()=>({ data:null, error:{ code:'42501', message:'This call board is for families with an athlete at the meet.' } }));
@@ -94,7 +101,7 @@ test('a meet that is not yours is refused',async()=>{
 test('losing signal keeps the last calls and says how old they are',async()=>{
   let off=false; const p=await open('?meet=a',()=>off?{ data:null, error:{ message:'TypeError: Failed to fetch' } }:ok(board()));
   off=true; await p.timers[0][0](); await tick();
-  assert.match(p.el('status').textContent,/No connection\. This list is from .*Listen for the announcer/); assert.match(p.el('calls').innerHTML,/Girls 100m Dash/);
+  assert.match(p.el('status').textContent,/No connection\. This list is from .*Listen for the announcer/); assert.match(p.el('calls').innerHTML,/100m Dash/);
 });
 
 test('the board is saved for the installed app',()=>{ for(const f of ['callboard.html','callboard.js']) assert.ok(read('sw.js').includes(`'${f}'`),f); });
