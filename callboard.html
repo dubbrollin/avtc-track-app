@@ -9,15 +9,22 @@
 <link rel="stylesheet" href="theme.css?v=b4">
 <script src="ios.js?v=1"></script><script src="dialog.js?v=36137c53"></script><script src="theme.js?v=b8"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script><script src="shared.js?v=7ef6c02a"></script>
+<script src="config.js"></script><script src="shared.js?v=7ef6c02a"></script><script src="staging.js?v=5"></script><script src="callboard.js?v=1"></script>
 <style>
   .btn{padding:.6rem 1rem;border-radius:.5rem;font-weight:600}
   .card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-  .call{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px;margin-bottom:8px}
-  .call.recent{border:2px solid #dc2626;background:#fef2f2}
-  .call.yours{border:3px solid #1d4ed8;background:#eff6ff}
+  .sec{font-size:1.05rem;font-weight:800;margin:16px 2px 8px}
+  .ev{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px;margin-bottom:8px;scroll-margin-top:80px}
+  .ev.yours{border:2px solid #1d4ed8;background:#eff6ff}
+  .ev.recent{border:2px solid #dc2626;background:#fef2f2}
+  .ev.yours.recent{border:3px solid #1d4ed8;background:#dbeafe}
+  .cl{display:flex;justify-content:space-between;gap:10px;padding:5px 2px;border-top:1px solid #e5e7eb;color:#64748b;font-size:.95rem}
+  .cl b{font-weight:500;font-variant-numeric:tabular-nums}
+  .cl.on{color:#14532d;font-weight:700}
+  .cl.on b{font-weight:800}
+  .nowrow{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-top:1px solid #fecaca;color:#111827;text-decoration:none}
+  .nowrow>b,.cl b{white-space:nowrap}
   .lvl{display:inline-block;font-size:12px;font-weight:800;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:#1e3a8a;color:#fff}
-  .lvl.l3{background:#dc2626}
 </style>
 <link rel="stylesheet" href="tw.css?v=bdcb78fb">
 </head><body class="text-gray-900"><header class="topnav"><div class="topnav-inner">
@@ -48,7 +55,8 @@
         <div class="text-xs mt-1" id="status" role="status"></div>
       </div>
       <div id="paused" class="hidden card border-2 border-amber-500 bg-amber-50 font-semibold"></div>
-      <div id="calls" aria-live="polite"></div>
+      <div id="now" aria-live="polite"></div>
+      <div id="calls"></div>
     </div>
     <div id="msg"></div>
   </div>
@@ -74,21 +82,38 @@ async function showList(meets){
 }
 
 // ---------- the board ----------
-let lastSig=null, updatedAt=null, loading=false;
+const LINES=[[1,'1st call'],[2,'2nd call'],[3,'3rd call (final)']], RECENT=10*60000;
+let lastSig=null, updatedAt=null, loading=false, info=null, infoAt=0;   // info: the meet's event list, asked for about once a minute
+const fresh=at=>!!at&&Date.now()-new Date(at).getTime()<RECENT;
+const boxId=x=>'ev-'+String(x.id).replace(/[^\w-]/g,'_');
+const heading=x=>(x.ev?'Event '+x.ev+' · ':'')+x.title;
+function boxHtml(x){
+  const yours=x.yours.length>0, line=(name,at)=>`<div class="cl${at?' on':''}"><span>${esc(name)}</span><b>${at?'✓ '+esc(time(at)):'not yet'}</b></div>`;
+  const note=yours?`<div class="font-bold text-blue-800 mt-1">${esc(list(x.yours))} ${x.yours.length>1?'are':'is'} in this event.${x.last?' Report to the staging area.':''}</div>`
+    :x.last&&x.age.length?`<div class="text-sm text-gray-700 mt-1">${esc(list(x.age))}'s age group.</div>`:'';
+  return `<div class="ev${yours?' yours':''}${fresh(x.last)?' recent':''}" id="${esc(boxId(x))}"><div class="text-lg font-extrabold mb-1">${esc(heading(x))}</div>${
+    LINES.map(([l,name])=>line(name,x.calls[l])).join('')}${x.extra.map(e=>line(e.label,e.at)).join('')}${note}</div>`;
+}
+// The calls of the last 10 minutes, newest first; each goes to its event.
+function nowHtml(boxes){
+  const rows=boxes.flatMap(x=>[...LINES.map(([l,name])=>({x,name,at:x.calls[l]})),...x.extra.map(e=>({x,name:e.label,at:e.at}))]).filter(r=>fresh(r.at)).sort((a,b)=>new Date(b.at)-new Date(a.at));
+  return rows.length?`<div class="card border-2 border-red-600"><div class="font-extrabold text-red-700 mb-1">Called now</div>${rows.map(r=>`<a class="nowrow" href="#${esc(boxId(r.x))}"><span><b>${esc(r.name)}</b> · ${esc(heading(r.x))}</span><b class="tabular-nums">${esc(time(r.at))}</b></a>`).join('')}</div>`:'';
+}
+// Redraw without moving what the reader is looking at.
+function keepPlace(draw){
+  const top=()=>[...$('calls').querySelectorAll('.ev')], seen=top().find(el=>el.getBoundingClientRect().bottom>0), at=seen&&seen.getBoundingClientRect().top;
+  draw(); const same=seen&&at<0&&top().find(el=>el.id===seen.id); if(same) scrollBy(0,same.getBoundingClientRect().top-at);
+}
 function paint(b){
   const m=b.meet;
   $('meetTitle').textContent=m.name;
   $('meetSub').textContent=day(m.date)+(m.is_practice?' · practice meet':'')+(m.athletes?.length?' · your athletes: '+list(m.athletes):'');
   $('paused').classList.toggle('hidden',!b.paused_at); if(b.paused_at) $('paused').textContent='The meet is paused since '+time(b.paused_at)+'.';
-  const sig=JSON.stringify(b.calls)+'|'+Math.floor(Date.now()/60000); if(sig===lastSig) return; lastSig=sig;
-  $('calls').innerHTML=b.calls.length?b.calls.map(c=>{
-    const recent=Date.now()-new Date(c.at).getTime()<10*60000, yours=c.yours.length>0;
-    const note=yours?`<div class="font-bold text-blue-800 mt-1">${esc(list(c.yours))} ${c.yours.length>1?'are':'is'} in this event. Report to the staging area.</div>`
-      :c.age_group.length?`<div class="text-sm text-gray-700 mt-1">${esc(list(c.age_group))}'s age group.</div>`:'';
-    return `<div class="call ${yours&&recent?'yours':recent?'recent':''}">
-      <div class="flex justify-between gap-2 items-center"><span class="lvl ${c.level===3?'l3':''}">${esc(c.label)}</span><span class="font-bold tabular-nums">${esc(time(c.at))}</span></div>
-      <div class="text-lg font-extrabold mt-1">${c.ev?'Event '+esc(c.ev)+' · ':''}${esc(c.title)}</div>${note}</div>`; }).join('')
-    :'<div class="card text-sm text-gray-600">No calls yet. They show here by themselves as they go out. Keep this page open.</div>';
+  const sig=JSON.stringify([b.calls,info])+'|'+Math.floor(Date.now()/60000); if(sig===lastSig) return; lastSig=sig;
+  const r=CALLBOARD.build({events:info.events,schedule:info.schedule,calls:b.calls},STAGE);
+  const part=(name,boxes)=>boxes.length?`<h2 class="sec">${name}</h2>${boxes.map(boxHtml).join('')}`:'';
+  const html=part('Track events',r.track)+part('Field events',r.field)||'<div class="card text-sm text-gray-600">No events on this meet yet.</div>';
+  keepPlace(()=>{ $('now').innerHTML=nowHtml([...r.track,...r.field]); $('calls').innerHTML=html; });
 }
 function paintStatus(bad){
   $('status').className='text-xs mt-1 '+(bad?'text-red-700 font-bold':'text-gray-500');
@@ -97,7 +122,8 @@ function paintStatus(bad){
 }
 async function refresh(){
   if(loading||document.hidden) return; loading=true;
-  try{ const b=await rpc('call_board',{p_meet:MEET_ID}); updatedAt=Date.now(); $('msg').innerHTML=''; $('board').classList.remove('hidden'); paint(b); paintStatus(false); }
+  try{ const old=!info||Date.now()-infoAt>=60000;
+    const [b,ev]=await Promise.all([rpc('call_board',{p_meet:MEET_ID}), old?rpc('call_board_events',{p_meet:MEET_ID}):null]); if(ev){ info=ev; infoAt=Date.now(); } updatedAt=Date.now(); $('msg').innerHTML=''; $('board').classList.remove('hidden'); paint(b); paintStatus(false); }
   catch(e){ if(e.code==='42501'){ $('board').classList.add('hidden'); problem(e.message); } else { $('board').classList.remove('hidden'); paintStatus(true); } }
   finally{ loading=false; }
 }

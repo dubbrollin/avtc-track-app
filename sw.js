@@ -1,8 +1,8 @@
 // Service worker for the installable app. Pages and app files open from the saved copy straight away and are refreshed
 // in the background; a new release (new VERSION) saves the whole set fresh and the page offers a one-tap refresh.
 // Supabase (all app data, sign-in, uploads) is never cached â€” it always goes straight to the network.
-var VERSION = 'vyc-app-118';
-var SHELL = ['./', 'home.html', 'ios.js', 'delete-account.html', 'index.html', 'parent.html', 'coach.html', 'entries.html', 'results.html', 'labels.html', 'labels.js', 'staging.html', 'staging.js', 'calls.html', 'callboard.html', 'schedule.html', 'team.html', 'vus.html', 'howto.html', 'faq.html', 'team-hub.js',
+var VERSION = 'vyc-app-119';
+var SHELL = ['./', 'home.html', 'ios.js', 'delete-account.html', 'index.html', 'parent.html', 'coach.html', 'entries.html', 'results.html', 'labels.html', 'labels.js', 'staging.html', 'staging.js', 'calls.html', 'callboard.html', 'callboard.js', 'schedule.html', 'team.html', 'vus.html', 'howto.html', 'faq.html', 'team-hub.js',
   'tw.css', 'dialog.js', 'theme.css', 'theme.js', 'config.js', 'shared.js', 'events.js', 'logo.png', 'manifest.webmanifest',
   'admin.html', 'meets-admin.html', 'pay.html', 'messenger.js', 'imports.js', 'league-records.js', 'live-connect.js', 'livestream.js', 'payments.js', 'pdf.js', 'results.js', 'team-admin-panels.js', 'icons/favicon-32.png', 'img/staging-field.jpg', 'img/staging-heats.jpg', 'img/staging-track.jpg',
   'icons/icon-192.png', 'icons/apple-touch-icon.png'];
